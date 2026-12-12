@@ -119,3 +119,9 @@ docker compose run --rm --no-deps app npm test
 - **Brahim** · Valider et brancher le contrat de file et de remontée des résultats. Vérifier le crawl d’un site choisi par le jury dans Playwright, avec même domaine, profondeur, robots.txt, plafond de pages et progression.
 - **Yacine** · Consommer les états et résultats via OpenAPI, intégrer les scores par page et par site, les filtres et l’historique graphique, puis produire le rapport PDF du tableau de bord.
 - **Stripe test** · Renseigner les trois paramètres du bac à sable et jouer Checkout, webhooks et résiliation sur une session Stripe réelle en mode test.
+
+## Tableau de bord React
+
+Docker Compose construit le tableau de bord. Créez un compte et un projet via la page principale, puis ouvrez `/dashboard/` sur le même port. Lancez un audit URL pour suivre sa progression et exporter le résultat. Le mode simulation est indiqué dans le tableau et le PDF.
+
+Sans Docker, lancez `npm ci --prefix frontend` puis `npm run build --prefix frontend` avant `npm start`.

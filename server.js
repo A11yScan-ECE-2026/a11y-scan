@@ -27,6 +27,7 @@ function create(file='data/app.sqlite',scan=require('./scan'),env=process.env,qu
  }
  app.disable('x-powered-by')
  app.use(express.static('public'))
+ app.use('/dashboard',express.static('frontend/dist'))
  app.post('/api/webhook',billing.webhook)
  app.use(require('cookie-parser')())
  app.use((req,res,next)=>{
