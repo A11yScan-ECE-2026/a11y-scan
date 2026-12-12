@@ -1,0 +1,5 @@
+<!doctype html><html lang="fr"><title>Atelier du voyage</title>
+<style>body{font:22px system-ui;margin:60px;background:#f4efe5;color:#183636}input,button{padding:14px}p{color:#aaa;background:white;padding:18px}</style>
+<h1>Atelier du voyage</h1>
+<img width="180" height="90" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 90'%3E%3Cpath fill='teal' d='M0 90L90 0L180 90Z'/%3E%3C/svg%3E">
+<p>Recevez nos idées de randonnée.</p><input type="email"><button>→</button></html>

@@ -1,0 +1,20 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>A11y Scan • Audit local</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1050px;padding:4%;background:#f4f6fb;color:#142342;font:17px/1.5 system-ui}header{display:flex;justify-content:space-between;border-bottom:1px solid #ccd4df;padding-bottom:18px}b{color:#3946bb}h1{font-size:clamp(32px,5vw,56px);letter-spacing:-.05em;margin-bottom:8px}textarea,article{display:block;width:100%;padding:20px;border:1px solid #ccd4df;border-radius:14px;background:white;margin:14px 0}textarea{background:#15203b;color:#dcf4fb;font:15px/1.6 monospace}button{background:#3541b2;border:0;border-radius:9px;color:white;font:inherit;padding:12px 17px;cursor:pointer;margin:4px}button+button{background:#e2e7fb;color:#242c71}code{display:block;overflow-wrap:anywhere;font-size:14px;margin:10px 0}img{width:100%;max-width:620px}article{break-inside:avoid}output{display:block;font-weight:bold;margin:22px 0;font-size:24px}@media print{.edit,button{display:none}body{background:white}img{max-width:420px}}
+input,select{padding:12px;border:1px solid #65759a;border-radius:8px;font:inherit;max-width:100%}#message{color:#982538}</style>
+<header><b>◉ A11y Scan</b>ECE • Démo locale</header>
+<form id="auth"><h2>Mon espace</h2><input aria-label="Adresse email" type="email" placeholder="Email" required id="email"><input aria-label="Mot de passe" type="password" placeholder="10 caractères minimum" required minlength="10" id="password"><button id="login">Connexion</button><button id="register">Créer un compte</button></form><p role="alert" id="message"></p><main hidden><div class="edit"><strong id="account"></strong><button id="logout">Déconnexion</button><button id="checkout">Passer à Pro · Test</button><button id="portal">Portail Stripe</button><p id="billing"></p><form id="new"><input required maxlength="80" id="name" aria-label="Nom du projet" placeholder="Nom du projet"><button>Créer le projet</button></form><label>Projet <select id="projects"></select></label><details><summary>Historique</summary><ul id="history"></ul></details></div><div class="edit"><h1>Audit d’accessibilité</h1>
+<label for="source">Modifie le HTML de démonstration ou colle ton propre code. Analyse hors ligne, sans JavaScript.</label>
+<textarea id="source" rows="9" spellcheck="false"></textarea>
+<button id="run">Lancer l’audit</button><button id="fix">Corriger l’image de démo</button><button id="reset">Réinitialiser</button></div>
+<form id="url-audit" class="edit">
+<h2>Audit par URL</h2>
+<p id="audit-mode"></p>
+<label for="url">Adresse HTTP(S)</label>
+<input id="url" type="url" placeholder="https://example.org/" required maxlength="2048" aria-describedby="audit-mode">
+<button id="run-url">Lancer l’audit URL</button>
+<output id="url-status" aria-live="polite"></output>
+<div id="url-results"></div>
+</form>
+<output id="status"></output><button hidden id="print">Imprimer / Enregistrer en PDF</button>
+<section id="results"></section></main><script src="/app.js"></script></html>

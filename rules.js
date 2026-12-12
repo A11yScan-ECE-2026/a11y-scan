@@ -1,0 +1,46 @@
+// Exécuté dans le contexte de la page par Playwright.
+module.exports = function audit(){
+ const errors=[]
+ const ariaName=e=>e.getAttribute('aria-labelledby')?.trim().split(/\s+/)
+  .some(id=>document.getElementById(id)?.textContent.trim())||e.getAttribute('aria-label')?.trim()
+ const name=e=>ariaName(e)||e.innerText?.trim()||
+  [...e.querySelectorAll('img[alt]')].some(image=>image.alt.trim())||e.title.trim()
+ const buttonName=e=>name(e)||(e.localName==='input'&&
+  (e.value.trim()||(!e.hasAttribute('value')&&['submit','reset'].includes(e.type))))
+ function check(selector,test,wcag,fix,weight=5){
+  for(const e of document.querySelectorAll(selector)){
+   if(!test(e)) continue
+   let path=[],p=e
+   while(p){
+    path.unshift(p.localName+':nth-child('+([...p.parentNode.children].indexOf(p)+1)+')')
+    p=p.parentElement
+   }
+   errors.push({wcag,fix,weight,css:path.join(' > '),html:e.outerHTML.slice(0,160)})
+  }
+ }
+ check('html',()=>!document.title.trim(),'2.4.2','Donner un titre descriptif à la page.')
+ check('html',e=>!e.lang.trim(),'3.1.1','Déclarer la langue principale avec lang.')
+ check('html,[lang]',e=>{if(!e.lang)return false;try{new Intl.Locale(e.lang);return false}catch{return true}},'3.1.1','Vérifier le code de langue.')
+ check('img',e=>!e.hasAttribute('alt')&&!ariaName(e),'1.1.1','Ajouter une alternative adaptée ou alt="" si décoratif.',10)
+ check('button,input:is([type=button],[type=submit],[type=reset]),[role=button]',e=>!buttonName(e),'4.1.2','Donner un nom au bouton.',10)
+ check('a[href]',e=>!name(e),'2.4.4','Préciser la destination du lien.',10)
+ check('input:not([type=hidden],[type=submit],[type=reset],[type=button],[type=image]),textarea,select',e=>!name(e)&&![...e.labels].some(l=>l.innerText.trim()),'3.3.2','Associer un libellé visible au champ.',10)
+ check('h1,h2,h3,h4,h5,h6',e=>!name(e),'2.4.6','Renseigner le titre vide.')
+ check('iframe',e=>!name(e),'4.1.2','Nommer le cadre intégré.')
+ check('input[type=image]',e=>!e.alt&&!name(e),'1.1.1','Nommer le bouton image.')
+ check('[aria-labelledby]',e=>{
+  const ids=e.getAttribute('aria-labelledby').trim()
+  return !ids||ids.split(/\s+/).some(id=>!document.getElementById(id))
+ },'4.1.2','Corriger la référence aria-labelledby.')
+ check('[aria-hidden=true]',e=>e.tabIndex>=0,'4.1.2','Vérifier cet élément focusable masqué aux lecteurs d’écran.')
+ check('[role=checkbox]',e=>!['true','false','mixed'].includes(e.getAttribute('aria-checked')),'4.1.2','Déclarer l’état aria-checked.')
+ check('video[src],video:has(source)',e=>!e.querySelector('track[kind=captions]'),'1.2.2','Vérifier la présence de sous-titres pour la vidéo sonore préenregistrée.')
+ check('p,span,h1,h2,h3,label,a,button',e=>{
+  const s=getComputedStyle(e)
+  if(!e.innerText.trim()||!s.backgroundColor.startsWith('rgb(')||!s.color.startsWith('rgb('))return false
+  function lum(c){return c.match(/\d+/g).reduce((a,v,i)=>{v/=255;return a+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4)},0)}
+  const a=lum(s.color),b=lum(s.backgroundColor),size=parseFloat(s.fontSize)
+  return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)<(size>=24||size>=18.67&&+s.fontWeight>=700?3:4.5)
+ },'1.4.3','Augmenter le contraste du texte.')
+ return errors
+}
