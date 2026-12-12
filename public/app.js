@@ -1,0 +1,121 @@
+const el=id=>document.getElementById(id)
+const source=el('source')
+let demo,previous
+fetch('/demo.txt').then(r=>r.text()).then(s=>{source.value=demo=s})
+el('reset').onclick=()=>{source.value=demo;previous=undefined;el('results').replaceChildren();el('status').textContent='';el('print').hidden=true}
+el('fix').onclick=()=>{source.value=source.value.replace('<img width="180"','<img alt="Sommet de montagne" width="180"');el('status').textContent='Relance l’audit pour comparer.'}
+el('print').onclick=()=>window.print()
+el('run').onclick=async()=>{
+ if(!el('projects').value){el('status').textContent='Crée un projet avant de lancer un audit.';return}
+ el('run').disabled=true
+ el('status').textContent='Analyse en cours…'
+ el('results').replaceChildren()
+ el('print').hidden=true
+ try{
+  const res=await fetch('/api/audits',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({project:Number(el('projects').value),html:source.value})})
+  if(!res.ok)throw Error(reason(res.status))
+  const {score,errors}=await res.json()
+  el('status').textContent=score+'/100 · '+errors.length+' points à vérifier'+(previous===undefined?'':' · Précédent '+previous+'/100')
+  previous=score;await refresh()
+  el('print').hidden=false
+  renderIssues(errors)
+ }catch(err){el('status').textContent=err.message}
+ finally{el('run').disabled=false}
+}
+function renderIssues(errors,target=el('results')){
+ target.replaceChildren()
+ for(const item of errors){
+  const card=document.createElement('article')
+  function add(tag,text){const node=document.createElement(tag);node.textContent=text;card.append(node);return node}
+  add('b','WCAG '+item.wcag+' · '+(item.weight===10?'Priorité haute':'Priorité moyenne'))
+  add('h3',item.fix)
+  add('code',item.css)
+  add('code',item.html)
+  if(item.image){const img=add('img','');img.alt='Zone signalée pour '+item.css;img.src='data:image/jpeg;base64,'+item.image}
+  target.append(card)
+ }
+}
+function reason(code){
+ return ({400:'Vérifie les champs.',401:'Identifiants incorrects ou session expirée.',403:'Limite de projets atteinte ou origine invalide.',404:'Projet ou audit introuvable.',409:'Adresse déjà utilisée.',429:'Quota mensuel atteint.',503:'Service indisponible.'})[code]||'Opération impossible.'
+}
+async function request(path,data){
+ const r=await fetch('/api/'+path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
+ if(!r.ok){
+  const details=r.headers.get('content-type')?.includes('application/json')?await r.json():null
+  throw Error(details?.error||reason(r.status))
+ }
+ if(r.status!==204)return r.json()
+}
+async function refresh(){
+ const m=await request('me')
+ el('auth').hidden=true
+ document.querySelector('main').hidden=false
+ el('account').textContent=m.email+' · '+(m.pro?'Pro':'Gratuit')+' · '+m.used+'/'+m.limit+' audits ce mois'
+ el('billing').textContent=(m.stripe?'Abonnement Stripe en mode test':'Stripe test à configurer')+
+  ' · '+m.limits.projects+' projet(s), '+m.limits.pages+' page(s) par audit'
+ if(m.stripe&&!m.pro&&new URLSearchParams(location.search).has('success')){
+  el('billing').textContent+=' · Confirmation Stripe en attente. Actualise la page dans quelques secondes.'
+ }
+ el('audit-mode').textContent=m.auditMode==='simulation'?
+  'Simulation locale. Aucun site n’est visité. Le résultat est fictif.':'L’audit est traité en arrière-plan.'
+ el('checkout').hidden=!m.stripe||!!m.pro
+ el('portal').hidden=!m.stripe
+ const list=el('projects'),old=list.value
+ list.replaceChildren(...m.projects.map(p=>new Option(p.name,p.id)))
+ if(old)list.value=old
+ el('history').replaceChildren(...m.history.map(h=>{
+  const li=document.createElement('li')
+  li.textContent=h.created+' UTC · '+h.name+' · '+h.score+'/100'+(h.mode==='simulation'?' (simulation)':'')
+  return li
+ }))
+}
+function handle(id,event,action){
+ el(id)[event]=async e=>{
+  e.preventDefault()
+  el('message').textContent=''
+  try{await action(e)}catch(err){el('message').textContent=err.message}
+ }
+}
+handle('auth','onsubmit',async e=>{
+ await request(e.submitter.id,{email:el('email').value,password:el('password').value})
+ el('password').value=''
+ await refresh()
+})
+handle('new','onsubmit',async()=>{
+ const p=await request('projects',{name:el('name').value})
+ await refresh()
+ el('projects').value=p.id
+ el('name').value=''
+ el('reset').click()
+})
+el('projects').onchange=()=>el('reset').click()
+el('url-audit').onsubmit=async e=>{
+ e.preventDefault()
+ const status=el('url-status'),button=el('run-url'),issues=el('url-results')
+ issues.replaceChildren()
+ const project=Number(el('projects').value)
+ if(!project){status.textContent='Crée un projet avant de lancer un audit.';return}
+ button.disabled=true
+ try{
+  const {auditId}=await request('audits',{project,url:el('url').value})
+  const labels={queued:'En file',running:'En cours',completed:'Terminé',failed:'Échec'}
+  let audit
+  do{
+   audit=await request('audits/'+auditId)
+   const mode=audit.mode==='simulation'?' (simulation)':''
+   status.textContent=labels[audit.status]+mode+' · '+audit.progress+' %'
+   if(audit.status==='queued'||audit.status==='running')await new Promise(resolve=>setTimeout(resolve,300))
+   else break
+  }while(true)
+  if(audit.error)status.textContent+=' · '+audit.error
+  if(audit.result){
+   if(audit.score!==null)status.textContent+=' · '+audit.score+'/100'
+   renderIssues(audit.result.errors||[],issues)
+  }
+  await refresh()
+ }catch(err){status.textContent=err.message}
+ finally{button.disabled=false}
+}
+handle('logout','onclick',async()=>{await request('logout',{});location.reload()})
+for(const id of ['checkout','portal'])handle(id,'onclick',async()=>location.assign((await request(id,{})).url))
+refresh().catch(()=>{})

@@ -1,0 +1,25 @@
+{
+  "name": "a11yscan",
+  "version": "0.2.0",
+  "description": "",
+  "main": "server.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "node --test",
+    "start": "node --env-file-if-exists=.env server.js",
+    "lint": "node --check server.js && node --check audits.js && node --check audit-queue.js && node --check billing.js && node --check scan.js && node --check rules.js && node --check public/app.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "playwright": "^1.56.1",
+    "stripe": "^19.3.0"
+  }
+}
