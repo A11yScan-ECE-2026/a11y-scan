@@ -1,0 +1,13 @@
+{
+  "auditId": 1,
+  "projectId": 1,
+  "mode": "simulation",
+  "status": "running",
+  "progress": 40,
+  "url": "https://example.org/",
+  "maxPages": 1,
+  "score": null,
+  "created": "2026-12-12 19:48:02",
+  "result": null,
+  "error": null
+}

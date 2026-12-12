@@ -1,0 +1,977 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "A11y Scan local",
+    "version": "0.2.0"
+  },
+  "components": {
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "sid"
+      }
+    },
+    "schemas": {
+      "Issue": {
+        "type": "object",
+        "required": [
+          "wcag",
+          "fix",
+          "weight",
+          "css",
+          "html"
+        ],
+        "properties": {
+          "wcag": {
+            "type": "string"
+          },
+          "fix": {
+            "type": "string"
+          },
+          "weight": {
+            "type": "integer"
+          },
+          "css": {
+            "type": "string"
+          },
+          "html": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "contentMediaType": "image/jpeg"
+          }
+        }
+      },
+      "Page": {
+        "type": "object",
+        "required": [
+          "url",
+          "score",
+          "errors"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https?://"
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            }
+          }
+        }
+      },
+      "HtmlResult": {
+        "type": "object",
+        "required": [
+          "score",
+          "errors"
+        ],
+        "properties": {
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            }
+          }
+        }
+      },
+      "UrlResult": {
+        "type": "object",
+        "required": [
+          "score",
+          "errors",
+          "pages"
+        ],
+        "properties": {
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            }
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Page"
+            }
+          }
+        }
+      },
+      "Audit": {
+        "type": "object",
+        "required": [
+          "auditId",
+          "projectId",
+          "status",
+          "progress",
+          "mode",
+          "maxPages",
+          "url",
+          "created",
+          "score",
+          "result",
+          "error"
+        ],
+        "properties": {
+          "auditId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "projectId": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed"
+            ]
+          },
+          "progress": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "mode": {
+            "enum": [
+              "html",
+              "simulation",
+              "worker"
+            ]
+          },
+          "maxPages": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uri",
+                "pattern": "^https?://"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created": {
+            "type": "string",
+            "description": "Horodatage SQLite en UTC"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UrlResult"
+              },
+              {
+                "$ref": "#/components/schemas/HtmlResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "examples": {
+      "UrlRequest": {
+        "value": {
+          "project": 1,
+          "url": "https://example.org/"
+        }
+      },
+      "SimulationResult": {
+        "value": {
+          "auditId": 1,
+          "projectId": 1,
+          "mode": "simulation",
+          "status": "completed",
+          "progress": 100,
+          "url": "https://example.org/",
+          "maxPages": 1,
+          "score": 90,
+          "created": "2026-12-12 19:48:02",
+          "result": {
+            "score": 90,
+            "errors": [
+              {
+                "wcag": "1.1.1",
+                "fix": "Ajouter une alternative adaptée à l’image.",
+                "weight": 10,
+                "css": "main > img",
+                "html": "<img src=\"exemple.png\">"
+              }
+            ],
+            "pages": [
+              {
+                "url": "https://example.org/",
+                "score": 90,
+                "errors": [
+                  {
+                    "wcag": "1.1.1",
+                    "fix": "Ajouter une alternative adaptée à l’image.",
+                    "weight": 10,
+                    "css": "main > img",
+                    "html": "<img src=\"exemple.png\">"
+                  }
+                ]
+              }
+            ]
+          },
+          "error": null
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "session": []
+    }
+  ],
+  "paths": {
+    "/api/register": {
+      "post": {
+        "summary": "register",
+        "responses": {
+          "400": {
+            "description": "Requête invalide"
+          },
+          "2XX": {
+            "description": "Succès"
+          },
+          "default": {
+            "description": "Erreur HTTP"
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "register"
+      }
+    },
+    "/api/login": {
+      "post": {
+        "summary": "login",
+        "responses": {
+          "400": {
+            "description": "Requête invalide"
+          },
+          "2XX": {
+            "description": "Succès"
+          },
+          "default": {
+            "description": "Erreur HTTP"
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "login"
+      }
+    },
+    "/api/me": {
+      "get": {
+        "summary": "Profil, projets, quotas, mode URL et historique des 20 derniers audits terminés ayant un score",
+        "responses": {
+          "200": {
+            "description": "Profil du compte connecté",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "email",
+                    "pro",
+                    "used",
+                    "limit",
+                    "stripe",
+                    "limits",
+                    "auditMode",
+                    "projects",
+                    "history"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "email": {
+                      "type": "string",
+                      "format": "email"
+                    },
+                    "pro": {
+                      "enum": [
+                        0,
+                        1
+                      ]
+                    },
+                    "used": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "stripe": {
+                      "type": "boolean"
+                    },
+                    "limits": {
+                      "type": "object",
+                      "required": [
+                        "projects",
+                        "audits",
+                        "pages"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "projects": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "audits": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "pages": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      }
+                    },
+                    "auditMode": {
+                      "enum": [
+                        "simulation",
+                        "worker"
+                      ]
+                    },
+                    "projects": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "auditId": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "projectId": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "score": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          "created": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "const": "completed"
+                          },
+                          "mode": {
+                            "enum": [
+                              "html",
+                              "simulation",
+                              "worker"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session requise"
+          }
+        },
+        "operationId": "getProfile"
+      }
+    },
+    "/api/logout": {
+      "post": {
+        "summary": "logout",
+        "responses": {
+          "400": {
+            "description": "Requête invalide"
+          },
+          "2XX": {
+            "description": "Succès"
+          },
+          "default": {
+            "description": "Erreur HTTP"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {}
+              }
+            }
+          }
+        },
+        "operationId": "logout"
+      }
+    },
+    "/api/projects": {
+      "post": {
+        "summary": "projects",
+        "responses": {
+          "400": {
+            "description": "Requête invalide"
+          },
+          "2XX": {
+            "description": "Succès"
+          },
+          "default": {
+            "description": "Erreur HTTP"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "createProject"
+      }
+    },
+    "/api/audits": {
+      "post": {
+        "summary": "Lancer un audit sur un projet du compte connecté",
+        "description": "La forme HTML exécute Chromium hors ligne et renvoie le résultat immédiatement. La forme URL réserve un audit sur le mois UTC, fixe maxPages selon l’offre (1 ou 25), puis remet un AuditJob à la file. Le paramètre project correspond à l’identifiant renvoyé par POST /api/projects.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "project",
+                      "html"
+                    ],
+                    "additionalProperties": true,
+                    "properties": {
+                      "project": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "html": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "url": {
+                        "not": {}
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "project",
+                      "url"
+                    ],
+                    "additionalProperties": true,
+                    "properties": {
+                      "project": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "url": {
+                        "type": "string",
+                        "format": "uri",
+                        "pattern": "^[hH][tT][tT][pP][sS]?://",
+                        "maxLength": 2048,
+                        "description": "Adresse HTTP(S) absolue, sans identifiants. Le serveur retire le fragment avant la mise en file."
+                      },
+                      "html": {
+                        "not": {}
+                      }
+                    }
+                  }
+                ]
+              },
+              "examples": {
+                "url": {
+                  "$ref": "#/components/examples/UrlRequest"
+                },
+                "html": {
+                  "value": {
+                    "project": 1,
+                    "html": "<html lang=\"fr\"><title>Démo</title><p>Bonjour</p></html>"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Audit HTML terminé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HtmlResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Audit URL accepté",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "auditId",
+                    "status"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "auditId": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "status": {
+                      "const": "queued"
+                    }
+                  }
+                },
+                "example": {
+                  "auditId": 1,
+                  "status": "queued"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/audits/1"
+              }
+            }
+          },
+          "400": {
+            "description": "Projet, URL ou HTML invalide"
+          },
+          "401": {
+            "description": "Session requise"
+          },
+          "403": {
+            "description": "Origine ou type de contenu refusé"
+          },
+          "404": {
+            "description": "Projet inconnu ou appartenant à un autre compte"
+          },
+          "413": {
+            "description": "Corps de la requête trop volumineux"
+          },
+          "429": {
+            "description": "Quota mensuel atteint"
+          },
+          "503": {
+            "description": "File indisponible avec restitution du crédit, ou moteur HTML occupé",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "auditId",
+                    "status",
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "auditId": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "status": {
+                      "const": "failed"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "auditId": 1,
+                  "status": "failed",
+                  "error": "La mise en file a échoué. Le crédit a été restitué."
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "createAudit"
+      }
+    },
+    "/api/checkout": {
+      "post": {
+        "summary": "checkout",
+        "responses": {
+          "400": {
+            "description": "Requête invalide"
+          },
+          "2XX": {
+            "description": "Succès"
+          },
+          "default": {
+            "description": "Erreur HTTP"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {}
+              }
+            }
+          }
+        },
+        "operationId": "openCheckout"
+      }
+    },
+    "/api/portal": {
+      "post": {
+        "summary": "portal",
+        "responses": {
+          "400": {
+            "description": "Requête invalide"
+          },
+          "2XX": {
+            "description": "Succès"
+          },
+          "default": {
+            "description": "Erreur HTTP"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {}
+              }
+            }
+          }
+        },
+        "operationId": "openPortal"
+      }
+    },
+    "/api/webhook": {
+      "post": {
+        "summary": "Recevoir un événement Stripe test signé et synchroniser l’offre avec Stripe",
+        "responses": {
+          "200": {
+            "description": "Événement traité, déjà traité ou hors périmètre"
+          },
+          "400": {
+            "description": "Signature invalide ou événement hors mode test"
+          },
+          "500": {
+            "description": "Synchronisation impossible et événement à réessayer"
+          },
+          "503": {
+            "description": "Stripe test indisponible"
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "stripe-signature",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "operationId": "receiveStripeEvent"
+      }
+    },
+    "/api/audits/{id}": {
+      "get": {
+        "summary": "Lire l’état et le résultat d’un audit du compte connecté",
+        "description": "Interroger pendant queued et running. Un audit completed a une progression de 100 %. result peut rester null pour les anciens audits HTML. Pour failed, error contient un message affichable.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "État courant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Audit"
+                },
+                "examples": {
+                  "finished": {
+                    "$ref": "#/components/examples/SimulationResult"
+                  },
+                  "queued": {
+                    "value": {
+                      "auditId": 1,
+                      "projectId": 1,
+                      "mode": "simulation",
+                      "status": "queued",
+                      "progress": 0,
+                      "url": "https://example.org/",
+                      "maxPages": 1,
+                      "score": null,
+                      "created": "2026-12-12 19:48:02",
+                      "result": null,
+                      "error": null
+                    }
+                  },
+                  "running": {
+                    "value": {
+                      "auditId": 1,
+                      "projectId": 1,
+                      "mode": "simulation",
+                      "status": "running",
+                      "progress": 40,
+                      "url": "https://example.org/",
+                      "maxPages": 1,
+                      "score": null,
+                      "created": "2026-12-12 19:48:02",
+                      "result": null,
+                      "error": null
+                    }
+                  },
+                  "failed": {
+                    "value": {
+                      "auditId": 1,
+                      "projectId": 1,
+                      "mode": "simulation",
+                      "status": "failed",
+                      "progress": 0,
+                      "url": "https://example.org/",
+                      "maxPages": 1,
+                      "score": null,
+                      "created": "2026-12-12 19:48:02",
+                      "result": null,
+                      "error": "La mise en file a échoué. Le crédit a été restitué."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Identifiant invalide"
+          },
+          "401": {
+            "description": "Session requise"
+          },
+          "404": {
+            "description": "Audit inconnu ou appartenant à un autre compte"
+          }
+        },
+        "operationId": "getAudit"
+      }
+    }
+  },
+  "x-audit-worker": {
+    "description": "Contrat local proposé à valider avec Brahim. Aucun point d’entrée HTTP pour les callbacks. enqueue doit rejeter uniquement avant acceptation du job. Injecter un adaptateur de mode worker dans create() de server.js.",
+    "jobSchema": {
+      "type": "object",
+      "required": [
+        "auditId",
+        "projectId",
+        "url",
+        "maxPages"
+      ],
+      "properties": {
+        "auditId": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "projectId": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://"
+        },
+        "maxPages": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "jobExample": {
+      "auditId": 1,
+      "projectId": 1,
+      "url": "https://example.org/",
+      "maxPages": 1
+    },
+    "transitions": "start() réclame queued → running et renvoie false si le traitement ne doit pas démarrer. progress(percent) accepte un entier entre 0 et 99, sans rétrograder. complete(result) enregistre UrlResult et fixe 100 %. fail() enregistre un échec du traitement. Un résultat hors contrat ou au-delà de maxPages produit un audit failed.",
+    "delivery": "Corréler et dédupliquer avec auditId. Mettre à jour via un adaptateur local de confiance. Appliquer maxPages avant chaque navigation ; le serveur contrôle également le nombre de pages retournées.",
+    "resultSchema": {
+      "$ref": "#/components/schemas/UrlResult"
+    }
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Origine du serveur A11y Scan, http://localhost:3000 par défaut"
+    }
+  ]
+}
