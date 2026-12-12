@@ -117,7 +117,7 @@ docker compose run --rm --no-deps app npm test
 ## Intégration restante
 
 - **Brahim** · Valider et brancher le contrat de file et de remontée des résultats. Vérifier le crawl d’un site choisi par le jury dans Playwright, avec même domaine, profondeur, robots.txt, plafond de pages et progression.
-- **Yacine** · Consommer les états et résultats via OpenAPI, intégrer les scores par page et par site, les filtres et l’historique graphique, puis produire le rapport PDF du tableau de bord.
+- **Yacine** · Comparer les scores, les captures et le PDF avec les résultats du worker sur plusieurs pages.
 - **Stripe test** · Renseigner les trois paramètres du bac à sable et jouer Checkout, webhooks et résiliation sur une session Stripe réelle en mode test.
 
 ## Tableau de bord React
@@ -125,3 +125,9 @@ docker compose run --rm --no-deps app npm test
 Docker Compose construit le tableau de bord. Créez un compte et un projet via la page principale, puis ouvrez `/dashboard/` sur le même port. Lancez un audit URL pour suivre sa progression et exporter le résultat. Le mode simulation est indiqué dans le tableau et le PDF.
 
 Sans Docker, lancez `npm ci --prefix frontend` puis `npm run build --prefix frontend` avant `npm start`.
+
+Depuis Historique, ouvrez le rapport HTML à 75, affichez une capture avec Voir, puis exportez le PDF. Revenez à l’accueil pour corriger l’image et relancer. Le rapport suivant doit afficher 85. Les vingt derniers audits terminés sont accessibles au propriétaire.
+
+Le score HTML local commence à 100. Chaque alerte retire son poids (10 ou 5 points), avec un minimum de zéro. Les huit premières alertes disposent d’une capture. Le score URL simulé de 90 est fictif. Le tableau affiche le score transmis par le moteur. La formule du site sera à confirmer avec le worker.
+
+[Feuille de route](docs/roadmap.md) · [Répétition et FAQ](docs/soutenance.md)

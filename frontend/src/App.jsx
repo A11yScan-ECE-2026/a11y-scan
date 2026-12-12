@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ShieldCheck, LayoutDashboard, FileText, History,
-  Settings, Bell, Search, Download, AlertTriangle,
+  Settings, Search, Download, AlertTriangle,
   CheckCircle, XCircle, Globe, TrendingUp,
   Eye
 } from "lucide-react";
@@ -39,13 +39,38 @@ useEffect(() => {
   return () => controller.abort();
 }, []);
 
+function displayAudit(audit) {
+  setRecord(audit);
+  setSelectedIssue(null);
+  setSeverity("Tous");
+  setCriterion("Tous");
+  setSearch("");
+  setActivePage("dashboard");
+}
+
+async function reopen(id) {
+  setBusy(true);
+  setMessage("");
+  try {
+    const response = await fetch("/api/audits/" + id, { cache: "no-store" });
+    if (!response.ok) throw new Error("Impossible de charger le rapport.");
+    const audit = await response.json();
+    if (!audit.result) throw new Error("Seul le score de cet ancien audit est disponible.");
+    displayAudit(audit);
+    window.scrollTo(0, 0);
+  } catch (error) {
+    setMessage(error.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
 async function launch(event) {
   event.preventDefault();
   const data = new FormData(event.currentTarget);
   setBusy(true);
   setMessage("");
-  setSelectedIssue(null);
-  setRecord(null);
+  displayAudit(null);
   try {
     const response = await fetch("/api/audits", {
       method: "POST",
@@ -76,7 +101,12 @@ async function launch(event) {
   }
 }
 
-const pages = useMemo(() => record?.result?.pages ?? [], [record]);
+const pages = useMemo(() => {
+  if (record?.mode === "html" && record.result) {
+    return [{ ...record.result, url: "Page HTML locale" }];
+  }
+  return record?.result?.pages ?? [];
+}, [record]);
 const issues = useMemo(() => {
   const entries = pages.flatMap(page => (page.errors ?? []).map(error => ({ error, page: page.url })));
   const source = entries.length ? entries : (record?.result?.errors ?? []).map(error => ({ error, page: record.url }));
@@ -87,9 +117,9 @@ const issues = useMemo(() => {
     selector: error.css || "", html: error.html || "", solution: error.fix || "", image: error.image,
   }));
 }, [pages, record]);
-const auditData = { site: record?.url, score: record?.score };
-const audits = (account?.history ?? []).slice().reverse().map((entry, index) => ({
-  id: index, date: entry.created, score: entry.score,
+const auditData = { site: record?.mode === "html" ? "Page HTML locale" : record?.url, score: record?.score };
+const audits = (account?.history ?? []).slice().reverse().map(entry => ({
+  id: entry.auditId, date: entry.created, score: entry.score, mode: entry.mode, name: entry.name,
 }));
 const pageScores = pages.map(page => ({ page: page.url, score: page.score }));
 const statusLabels = { queued: "En file", running: "En cours", completed: "Terminé", failed: "Échec" };
@@ -548,16 +578,13 @@ function exportPDF() {
         </nav>
 
         <div className="sidebar-bottom">
-          <button className="nav-link">
-            <Settings size={19} />
-            Paramètres
-          </button>
+          <a className="nav-link" href="/"><Settings size={19} /> Mon compte</a>
 
           <div className="profile">
-            <div className="avatar">Y</div>
+            <div className="avatar">{account?.email?.[0]?.toUpperCase() || "?"}</div>
             <div>
-              <strong>Yacine</strong>
-              <span>Équipe projet</span>
+              <strong>{account?.email || "Visiteur"}</strong>
+              <span>{account?.pro ? "Pro" : "Gratuit"}</span>
             </div>
           </div>
         </div>
@@ -572,10 +599,8 @@ function exportPDF() {
 
           <div className="top-actions">
             <span className="demo-label">{simulation ? "SIMULATION" : "AUDIT"}</span>
-            <button className="icon-button" aria-label="Notifications">
-              <Bell size={19} />
-            </button>
-            <div className="avatar">Y</div>
+
+            <div className="avatar">{account?.email?.[0]?.toUpperCase() || "?"}</div>
           </div>
         </header>
 
@@ -614,7 +639,7 @@ function exportPDF() {
 
           <div className="website-info">
             <span>Projet analysé</span>
-            <strong>{record?.url || "Aucun audit sélectionné"}</strong>
+            <strong>{auditData.site || "Aucun audit sélectionné"}</strong>
             <small>{simulation ? "Résultats d’un audit simulé" : "Résultats de l’audit"}</small>
           </div>
 
@@ -747,7 +772,8 @@ function exportPDF() {
             <p>Évolution des scores au fil des analyses.</p>
             {audits.map((audit) => (
               <div className="history-row" key={audit.id}>
-                <span>Audit du {audit.date}</span>
+                <span>{audit.name} · {audit.date} UTC · {audit.mode === "simulation" ? "Simulation" : audit.mode === "html" ? "HTML local" : "Site web"}</span>
+                <button className="detail-button" disabled={busy} onClick={() => reopen(audit.id)}>Ouvrir le rapport</button>
                 <strong>{audit.score}/100</strong>
               </div>
             ))}
@@ -843,7 +869,7 @@ function exportPDF() {
                 {filteredIssues.length === 0 && (
                   <tr>
                     <td colSpan="5" className="empty-row">
-                      Aucune anomalie trouvée.
+                      {record?.status === "completed" ? "Aucune anomalie pour ces filtres." : "Lancez un audit ou ouvrez un rapport dans l’historique."}
                     </td>
                   </tr>
                 )}
