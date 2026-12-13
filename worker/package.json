@@ -1,0 +1,18 @@
+{
+  "name": "a11yscan-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/worker.js",
+    "test": "node --test",
+    "lint": "node --check src/worker.js && node --check src/audit.js && node --check src/crawler.js",
+    "enqueue": "node src/cli/enqueue.js"
+  },
+  "dependencies": {
+    "bullmq": "^5.34.0",
+    "ioredis": "^5.4.1",
+    "playwright": "1.49.1",
+    "robots-parser": "^3.0.1"
+  }
+}
