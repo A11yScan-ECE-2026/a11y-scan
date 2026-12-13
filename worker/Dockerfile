@@ -1,11 +1,9 @@
-
-# La version de l'image doit correspondre à la version de "playwright" dans package.json
-FROM mcr.microsoft.com/playwright:v1.49.1-noble
-WORKDIR /app
-COPY package*.json ./
-RUN npm install --omit=dev
-COPY src ./src
-RUN mkdir -p /data/screenshots && chown -R pwuser:pwuser /data
-ENV NODE_ENV=production SCREENSHOT_DIR=/data/screenshots
+FROM mcr.microsoft.com/playwright:v1.56.1-noble
+WORKDIR /app/worker
+COPY worker/package*.json ./
+RUN npm ci --omit=dev
+COPY worker/src ./src
+COPY worker/test ./test
+COPY rules.js audit-target.js /app/
 USER pwuser
 CMD ["node", "src/worker.js"]

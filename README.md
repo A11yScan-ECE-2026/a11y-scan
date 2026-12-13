@@ -1,8 +1,8 @@
 # a11y-scan
 
-Contribution d’Amine Aboutite.
+Projet du hackathon ECE réalisé par Amine Aboutite, Brahim Nait Mohand et Yassine Nasr.
 
-L’audit HTML analyse une page dans Chromium hors ligne. **L’audit par URL fonctionne en simulation locale** et passe de la file au résultat fictif sans visiter le site saisi.
+Docker Compose démarre l’application, Redis, le worker Chromium et le site de test. L’audit par URL analyse les pages du site et renvoie des captures. Le mode Node seul conserve l’analyse HTML locale et simule le parcours URL lorsque REDIS_URL est absent.
 
 ## Démarrer
 
@@ -32,17 +32,18 @@ docker compose up --build
 
 ## Démonstration
 
-1. Créer le compte fictif `amine.demo@example.org` avec `Demo-A11y-2026!`, puis le projet **Randonnée**. Pour répéter avec trois crédits, utiliser une nouvelle adresse fictive, par exemple `amine.demo2@example.org`.
-2. Lancer l’audit HTML. Montrer le **75/100**, un sélecteur, l’extrait HTML et la capture. Cliquer sur **Corriger l’image de démo**, puis relancer. Le score passe à **85/100**.
-3. Dans **Audit par URL**, saisir `https://example.org/`. Observer **En file**, **En cours** et **Terminé**, avec **90/100 (simulation)** dans l’historique.
-4. Relancer pour afficher le refus au quatrième audit du mois. Recharger pour retrouver le projet et les scores. Ouvrir une fenêtre privée et créer `jury.demo@example.org` pour voir un profil séparé.
+1. Créez un compte de démo et un projet depuis [l’espace compte](http://localhost:3000).
+2. Ouvrez le [tableau de bord React](http://localhost:3000/dashboard/) et lancez l’audit de `http://test-site/`. Cette adresse est accessible par le worker sur le réseau Docker. En offre gratuite, le site de démonstration obtient **90/100** et affiche l’image sans alternative.
+3. Ouvrez l’anomalie et exportez le PDF. Auditez ensuite `http://test-site/fixed.html` pour voir le score de **100/100**. Pour une démonstration de correction en direct, ajoutez temporairement l’attribut alt dans `test-site/index.html`, relancez la même URL, puis restaurez la page de départ avant la prochaine répétition.
+4. Le parcours HTML de secours à l’accueil fonctionne localement et passe de **75 à 85** après correction. Utilisez un compte distinct si vous avez consommé les trois crédits mensuels du compte gratuit.
+5. Pour auditer un autre site en démo, ajoutez son origine exacte à `AUDIT_ALLOWED_ORIGINS` dans .env, après avoir vérifié que l’équipe peut auditer ce site public. Par exemple `http://test-site,https://exemple.org`. Relancez Compose et utilisez l’URL finale. Le worker limite ses requêtes GET à l’origine choisie et refuse les redirections, les WebSockets et les ressources tierces. Certaines pages avec CDN peuvent s’afficher partiellement.
 
 ## Architecture
 
 ```text
 Navigateur ── cookie de session / JSON ──► Express ──► SQLite
               HTML ─────────────────────► Chromium hors ligne ─► rules.js
-              URL ──► réservation ─────► file de simulation ───► résultat SQLite
+              URL ──► réservation ─────► BullMQ / Redis ──► worker Playwright ──► résultat SQLite
               suivi ◄────────────────── GET /api/audits/:id
               Stripe test ── webhook signé ──► relecture Stripe ──► offre SQLite
 ```
@@ -56,7 +57,7 @@ Les limites de projets et d’audits sont appliquées par des insertions SQLite 
 
 ### Interfaces pour Brahim et Yacine
 
-- **Brahim** reçoit le contrat proposé `{ auditId, projectId, url, maxPages }`. Passer l’adaptateur `{ mode: 'worker', enqueue(job, updates) }` à `create` dans `server.js`. La résolution de `enqueue` signifie « accepté ». Un rejet signifie « jamais accepté ». Après acceptation, le traitement utilise `start()` avant de travailler, `progress(0…99)`, puis `complete(result)` ou `fail()`. Si `start()` renvoie `false`, le job est déjà pris ou terminé. Corréler par `auditId`, borner le crawl et transmettre les résultats à l’API via un canal interne de confiance. Le serveur vérifie la forme du résultat et le nombre de pages retournées. Au redémarrage du processus local, la simulation remet les audits interrompus en file à 0 % sans débiter de crédit supplémentaire.
+- Le backend publie `{ auditId, projectId, url, maxPages }` avec un identifiant BullMQ dérivé de l’audit. Le worker consomme la file, publie la progression et renvoie le résultat à travers Redis. Le backend valide puis enregistre le rapport dans SQLite. Après redémarrage, il reprend le suivi des jobs encore conservés dans Redis.
 - **Yacine** peut poster `{"project":1,"url":"https://example.org/"}` et lire l’URL de suivi dans l’en-tête `Location` du `202`. Interroger cette URL jusqu’à un état final, puis afficher `result.pages`, `result.errors` ou `error`. Le profil `GET /api/me` liste les audits terminés récents ayant un score. [OpenAPI](docs/openapi.json) et les réponses relevées avec un compte fictif fournissent des données pour le tableau de bord. [Audit en cours](docs/examples/audit-url-en-cours.json), [audit terminé](docs/examples/audit-url-termine.json)
 
 ### Cinq contrôles WCAG
@@ -114,11 +115,9 @@ docker compose run --rm --no-deps app npm test
 | Pourquoi le retour Checkout ne suffit-il pas ? | `billing.js`, fonctions `webhook` et `hasPro` |
 | Comment modifier un contrôle et prouver le résultat ? | `rules.js` puis `node --test scan.test.js` |
 
-## Intégration restante
+## Vérification de l’intégration
 
-- **Brahim** · Valider et brancher le contrat de file et de remontée des résultats. Vérifier le crawl d’un site choisi par le jury dans Playwright, avec même domaine, profondeur, robots.txt, plafond de pages et progression.
-- **Yacine** · Comparer les scores, les captures et le PDF avec les résultats du worker sur plusieurs pages.
-- **Stripe test** · Renseigner les trois paramètres du bac à sable et jouer Checkout, webhooks et résiliation sur une session Stripe réelle en mode test.
+Sur un clone propre, lancer `docker compose build`, puis `docker compose up -d redis test-site worker`. Exécuter `docker compose run --rm --no-deps app node scripts/verify-worker.cjs`. Le test vérifie le refus d’une origine hors liste, la capture dans React, le PDF, la hausse de score après correction, l’exploration de plusieurs pages et le respect de robots.txt. Le test active Pro dans une base de test en mémoire pour couvrir le budget multipage. Le parcours Checkout reste à valider avec les clés Stripe du bac à sable.
 
 ## Tableau de bord React
 
@@ -128,6 +127,6 @@ Sans Docker, lancez `npm ci --prefix frontend` puis `npm run build --prefix fron
 
 Depuis Historique, ouvrez le rapport HTML à 75, affichez une capture avec Voir, puis exportez le PDF. Revenez à l’accueil pour corriger l’image et relancer. Le rapport suivant doit afficher 85. Les vingt derniers audits terminés sont accessibles au propriétaire.
 
-Le score HTML local commence à 100. Chaque alerte retire son poids (10 ou 5 points), avec un minimum de zéro. Les huit premières alertes disposent d’une capture. Le score URL simulé de 90 est fictif. Le tableau affiche le score transmis par le moteur. La formule du site sera à confirmer avec le worker.
+Le score HTML local commence à 100. Chaque alerte retire son poids (10 ou 5 points), avec un minimum de zéro. Les huit premières alertes disposent d’une capture. Le score URL simulé de 90 est fictif. Le worker applique la même formule à chaque page. Le score du site est la moyenne des scores des pages analysées, arrondie à l’entier. Il joint jusqu’à huit captures par page et 24 par audit.
 
 [Feuille de route](docs/roadmap.md) · [Répétition et FAQ](docs/soutenance.md)

@@ -77,7 +77,10 @@ async function launch(event) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ project: Number(data.get("project")), url: data.get("url") }),
     });
-    if (response.status !== 202) throw new Error(response.status === 429 ? "Quota d’audits atteint." : "Audit refusé (" + response.status + ").");
+    if (response.status !== 202) {
+      const details = await response.json().catch(() => null);
+      throw new Error(details?.error || (response.status === 429 ? "Quota d’audits atteint." : "Audit refusé (" + response.status + ")."));
+    }
     const location = response.headers.get("Location");
     if (!location || !/^\/api\/audits\/\d+$/.test(location)) throw new Error("Lien de suivi invalide.");
     const deadline = Date.now() + 120000;

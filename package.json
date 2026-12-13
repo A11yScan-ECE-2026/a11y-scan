@@ -9,13 +9,14 @@
   "scripts": {
     "test": "node --test",
     "start": "node --env-file-if-exists=.env server.js",
-    "lint": "node --check server.js && node --check audits.js && node --check audit-queue.js && node --check billing.js && node --check scan.js && node --check rules.js && node --check public/app.js"
+    "lint": "node --check server.js && node --check audits.js && node --check audit-queue.js && node --check worker-queue.js && node --check billing.js && node --check scan.js && node --check rules.js && node --check public/app.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "bullmq": "^5.81.6",
     "cookie-parser": "^1.4.7",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",

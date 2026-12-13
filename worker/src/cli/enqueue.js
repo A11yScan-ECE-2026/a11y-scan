@@ -12,9 +12,9 @@ if (!url) {
 const queue = new Queue(config.queueName, { connection: new IORedis(config.redisUrl, { maxRetriesPerRequest: null }) });
 const events = new QueueEvents(config.queueName, { connection: new IORedis(config.redisUrl, { maxRetriesPerRequest: null }) });
 
-const job = await queue.add("audit", { auditId: `test-${Date.now()}`, projectId: "demo", url });
+const job = await queue.add("audit", { auditId: `test-${Date.now()}`, projectId: "demo", url, maxPages: 1 });
 events.on("progress", ({ jobId, data }) => {
-  if (jobId === job.id) console.log("progression :", data.pagesAnalyzed, "page(s),", data.issuesFound, "anomalie(s) -", data.currentUrl);
+  if (jobId === job.id) console.log("progression :", data, "%");
 });
 
 const result = await job.waitUntilFinished(events);

@@ -35,7 +35,7 @@ export async function crawl({ context, startUrl, maxPages, maxDepth, onPage }) {
       });
       // Laisse le JavaScript finir (sites SPA), sans bloquer si le site fait du polling
       await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
-            if (res && res.status() >= 400) {
+      if (res && res.status() >= 400) {
         errors.push({ url, error: `HTTP ${res.status()}` });
         continue;
       }

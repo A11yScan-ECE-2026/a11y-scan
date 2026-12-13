@@ -1,101 +1,63 @@
-import fs from "node:fs/promises";
-import path from "node:path";
-import { randomUUID } from "node:crypto";
-import { config } from "./config.js";
-import { crawl } from "./crawler.js";
-import { rules } from "./checks/index.js";
-import { helperSource } from "./checks/helpers.js";
-import { captureIssue } from "./screenshot.js";
-import { notifyApi } from "./notify.js";
+import { createRequire } from 'node:module';
+import { config } from './config.js';
+import { crawl } from './crawler.js';
+import { installTargetRoutes } from './targets.js';
 
-async function analysePage(page, pageUrl, auditDir, counter) {
-  const issues = [];
-  let shots = 0;
-  await page.evaluate(helperSource);
+const require = createRequire(import.meta.url);
+const rules = require('../../rules.js');
+const auditOrigin = require('../../audit-target.js');
 
-  for (const rule of rules) {
-    let findings = [];
-    try {
-      findings = await rule.run(page);
-    } catch (err) {
-      console.warn(`[audit] règle ${rule.id} en erreur sur ${pageUrl} :`, err.message);
-    }
-    for (const f of findings) {
-      let screenshot = null;
-      if (shots < config.maxScreenshotsPerPage) {
-        const n = ++counter.n;
-        const file = path.join(auditDir, `${n}.png`);
-        if (await captureIssue(page, f.selector, file)) {
-          screenshot = path.basename(auditDir) + "/" + `${n}.png`;
-          shots++;
-        }
-      }
-      issues.push({
-        id: randomUUID(),
-        ruleId: rule.id,
-        wcag: rule.wcag,
-        level: rule.level,
-        severity: rule.severity,
-        pageUrl,
-        selector: f.selector,
-        html: f.html,
-        message: f.message,
-        fix: rule.fix,
-        screenshot, // chemin relatif à SCREENSHOT_DIR
-      });
-    }
-  }
-  return issues;
-}
-
-/** Traite un job : { auditId, projectId, url, maxPages?, maxDepth? } */
 export async function runAudit(job, browser) {
-  const { auditId, projectId, url } = job.data;
-  const maxPages = Math.min(job.data.maxPages ?? config.maxPages, 100);
-  const maxDepth = Math.min(job.data.maxDepth ?? config.maxDepth, 5);
-
-  const auditDir = path.join(config.screenshotDir, String(auditId));
-  await fs.mkdir(auditDir, { recursive: true });
-
+  const { url, maxPages } = job.data;
+  const origin = auditOrigin(url);
+  if (!Number.isSafeInteger(maxPages) || maxPages < 1 || maxPages > 25) {
+    throw new Error('Plafond de pages invalide.');
+  }
   const context = await browser.newContext({
     userAgent: config.userAgent,
-    viewport: { width: 1280, height: 800 },
+    serviceWorkers: 'block',
+    viewport: { width: 1080, height: 650 },
   });
-
-  const issues = [];
-  const counter = { n: 0 };
-  let summary;
+  const pages = [];
+  let capturesLeft = 24;
   try {
-    summary = await crawl({
+    await installTargetRoutes(context, origin, config.userAgent);
+    await job.updateProgress(1);
+    const summary = await crawl({
       context,
       startUrl: url,
       maxPages,
-      maxDepth,
-      onPage: async (page, pageUrl, stats) => {
-        issues.push(...(await analysePage(page, pageUrl, auditDir, counter)));
-        await job.updateProgress({
-          auditId,
-          status: "running",
-          pagesAnalyzed: stats.analyzed,
-          pagesQueued: stats.queued,
-          currentUrl: pageUrl,
-          issuesFound: issues.length,
-        });
+      maxDepth: Math.min(config.maxDepth, 5),
+      onPage: async (page, pageUrl) => {
+        const errors = await page.evaluate(rules);
+        for (const issue of errors.slice(0, Math.min(8, capturesLeft))) {
+          const element = page.locator(issue.css).first();
+          try {
+            await element.scrollIntoViewIfNeeded({ timeout: 1000 });
+            await element.evaluate(node => node.style.setProperty('outline', '4px solid #e11d48', 'important'));
+            try {
+              issue.image = (await page.screenshot({ type: 'jpeg', quality: 56, timeout: 3000 })).toString('base64');
+              capturesLeft--;
+            } finally {
+              await element.evaluate(node => node.style.removeProperty('outline')).catch(() => {});
+            }
+          } catch {
+            // Les éléments invisibles peuvent tout de même être signalés.
+          }
+        }
+        const score = Math.max(0, 100 - errors.reduce((sum, error) => sum + error.weight, 0));
+        pages.push({ url: pageUrl, score, errors });
+        await job.updateProgress(Math.min(99, Math.round(pages.length / maxPages * 100)));
       },
     });
+    if (!pages.length) throw new Error('Aucune page HTML analysable.');
+    return {
+      score: Math.round(pages.reduce((sum, page) => sum + page.score, 0) / pages.length),
+      errors: pages.flatMap(page => page.errors.map(({ image, ...issue }) => issue)),
+      pages,
+      skippedByRobots: summary.skippedByRobots,
+    };
   } finally {
     await context.close();
   }
-
-  const result = {
-    auditId,
-    projectId,
-    status: "done",
-    pagesAnalyzed: summary.analyzed,
-    skippedByRobots: summary.skippedByRobots,
-    errors: summary.errors,
-    issues,
-  };
-  await notifyApi(result);
-  return result;
 }

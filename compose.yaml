@@ -7,8 +7,40 @@ services:
       BIND: 0.0.0.0
       PORT: 3000
       APP_URL: ${APP_URL:-http://localhost:3000}
+      REDIS_URL: redis://redis:6379
+      AUDIT_ALLOWED_ORIGINS: ${AUDIT_ALLOWED_ORIGINS:-http://test-site}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_PRICE_ID: ${STRIPE_PRICE_ID:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+    depends_on:
+      redis:
+        condition: service_healthy
+      worker:
+        condition: service_started
+  worker:
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    environment:
+      REDIS_URL: redis://redis:6379
+      AUDIT_ALLOWED_ORIGINS: ${AUDIT_ALLOWED_ORIGINS:-http://test-site}
+    depends_on:
+      redis:
+        condition: service_healthy
+      test-site:
+        condition: service_started
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["queue-data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+  test-site:
+    image: nginx:alpine
+    volumes: ["./test-site:/usr/share/nginx/html:ro"]
 volumes:
   store:
+  queue-data:

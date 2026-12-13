@@ -15,7 +15,7 @@ Chacun explique une décision technique, une difficulté et sa propre contributi
 3. Yassine, 3 min. Ouvrir les résultats, filtrer un critère, montrer le sélecteur, la capture et la correction, puis exporter le PDF.
 4. Amine et Yassine, 2 min. Corriger une image sur le site contrôlé, relancer et comparer les scores. Préparer les deux versions de la page avant la répétition.
 
-En attendant le worker, répéter sur le HTML local. Le changement de 75 à 85 est mesuré. Le 90 du simulateur sert uniquement à tester l’interface.
+Pour répéter en mode worker, utilisez http://test-site/ puis http://test-site/fixed.html. Le score mesuré passe de 90 à 100. Le parcours HTML local offre une seconde démo, avec une hausse mesurée de 75 à 85. Si la connexion Stripe test reste indisponible, indiquez-le au jury.
 
 ## Questions · 5 minutes
 
