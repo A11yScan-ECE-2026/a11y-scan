@@ -107,7 +107,7 @@ function openAudits(db) {
           }
           complete.run(result.score ?? null, JSON.stringify(result), auditId)
         },
-        fail: () => fail.run('Le traitement de l’audit a échoué.', 1, auditId)
+        fail: message => fail.run(message || 'Le traitement de l’audit a échoué.', 1, auditId)
       }
     },
     pendingWorker() {

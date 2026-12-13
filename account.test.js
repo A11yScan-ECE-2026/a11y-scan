@@ -63,6 +63,8 @@ test('audit URL, isolation, refus de la file et réservation concurrente',async 
  assert.equal((await a('me')).used,0)
  const accepted=await a('audits',{project,url:url+'#fragment'},202)
  assert.equal(accepted.status,'queued')
+ assert.equal((await a('me')).pending[0].auditId,accepted.auditId)
+ assert.deepEqual((await b('me')).pending,[])
  const {job,updates}=jobs[0]
  assert.deepEqual(job,{auditId:accepted.auditId,projectId:project,url,maxPages:1})
  const path='audits/'+accepted.auditId
@@ -77,6 +79,8 @@ test('audit URL, isolation, refus de la file et réservation concurrente',async 
  const result={score:90,errors:[],pages:[{url,score:90,errors:[]}]}
  updates.complete(result)
  assert.deepEqual((await a(path)).result,result)
+ assert.deepEqual((await a('me')).pending,[])
+ assert.equal((await a('me')).history[0].url,url)
  assert.equal((await a(path)).progress,100)
  const bodies=await Promise.allSettled(Array.from({length:5},()=>a('audits',{project,url},202)))
  assert.equal(bodies.filter(entry=>entry.status==='fulfilled').length,2)

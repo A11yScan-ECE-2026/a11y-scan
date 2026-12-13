@@ -15,3 +15,18 @@ test('reject mixed DNS and pin public IPv4',async()=>{
   const opts=await resolveTarget('https://example.org',async()=>[{address:'93.184.216.34'}])
   opts.lookup('example.org',{},(err,ip)=>assert.equal(ip,'93.184.216.34'))
 })
+
+import http from 'node:http'
+import {readTarget} from '../src/targets.js'
+test('redirection de même origine seulement, robots vérifié avant chaque saut',async t=>{
+ const server=http.createServer((req,res)=>{
+   if(req.url==='/final')return res.end('ok')
+   res.writeHead(302,{Location:req.url==='/offsite'?'https://example.org/':'/final'}).end()
+ })
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+ t.after(()=>server.close())
+ const url=path=>new URL('http://127.0.0.1:'+server.address().port+path)
+ assert.equal((await readTarget(url('/'),'Bot')).body.toString(),'ok')
+ await assert.rejects(readTarget(url('/offsite'),'Bot'),/Redirection/)
+ await assert.rejects(readTarget(url('/'),'Bot',{},()=>false),/Redirection/)
+})

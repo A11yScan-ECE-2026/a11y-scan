@@ -1,12 +1,12 @@
 services:
   app:
     build: .
-    ports: ["127.0.0.1:${HOST_PORT:-3000}:3000"]
+    ports: ["127.0.0.1:${HOST_PORT:-18081}:3000"]
     volumes: ["store:/app/data"]
     environment:
       BIND: 0.0.0.0
       PORT: 3000
-      APP_URL: ${APP_URL:-http://localhost:3000}
+      APP_URL: ${APP_URL:-http://localhost:18081}
       REDIS_URL: redis://redis:6379
       PUBLIC_AUDITS: "1"
       AUDIT_ALLOWED_ORIGINS: ${AUDIT_ALLOWED_ORIGINS:-http://test-site}

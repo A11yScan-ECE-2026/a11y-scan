@@ -81,9 +81,10 @@ function create(file='data/app.sqlite',scan=require('./scan'),env=process.env,qu
   const limits=limitsFor(req.user)
   res.json({email,pro,used:audits.usage(id),limit:limits.audits,limits,stripe:billing.enabled,auditMode:queue.mode,
    projects:sql('SELECT id,name FROM projects WHERE uid=?').all(id),
-   history:sql(`SELECT audits.id AS auditId, project AS projectId, name, score, created, status, mode
+   pending:sql("SELECT id AS auditId, project AS projectId, url, status, progress FROM audits WHERE uid=? AND mode!='html' AND status IN ('queued','running')").all(id),
+   history:sql(`SELECT audits.id AS auditId, project AS projectId, name, url, score, created, status, mode
     FROM audits JOIN projects ON project=projects.id AND projects.uid=audits.uid
-    WHERE audits.uid=? AND status='completed' AND score IS NOT NULL ORDER BY audits.id DESC LIMIT 20`).all(id)})
+    WHERE audits.uid=? AND status='completed' AND score IS NOT NULL ORDER BY audits.id DESC LIMIT 100`).all(id)})
  })
  app.post('/api/projects',(req,res)=>{
   const name=typeof req.body?.name==='string'?req.body.name.trim():''
@@ -150,7 +151,9 @@ function parseAuditUrl(value){
 }
 if(require.main===module){
  require('fs').mkdirSync('data',{recursive:true})
- const queue=process.env.REDIS_URL?require('./worker-queue')(process.env):simulation
+ const queue=process.env.REDIS_URL?require('./worker-queue')(process.env):{
+  mode:'offline',validate(){throw Error('Démarrez Docker Compose pour analyser une URL.')}
+ }
  const server=create(undefined,undefined,process.env,queue).listen(Number(process.env.PORT||3000),process.env.BIND||'127.0.0.1',()=>{
   console.log(process.env.APP_URL||'http://localhost:3000')
  })
