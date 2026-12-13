@@ -130,3 +130,5 @@ Depuis Historique, ouvrez le rapport HTML à 75, affichez une capture avec Voir,
 Le score HTML local commence à 100. Chaque alerte retire son poids (10 ou 5 points), avec un minimum de zéro. Les huit premières alertes disposent d’une capture. Le score URL simulé de 90 est fictif. Le worker applique la même formule à chaque page. Le score du site est la moyenne des scores des pages analysées, arrondie à l’entier. Il joint jusqu’à huit captures par page et 24 par audit.
 
 [Feuille de route](docs/roadmap.md) · [Répétition et FAQ](docs/soutenance.md)
+
+Les vérifications incluent le focus des contrôles visibles (2.4.7), les régions principales visibles en double (1.3.1) et les petites cibles voisines (2.5.8). Ces contrôles produisent des alertes partielles. Vérifiez manuellement les changements visuels complexes, la structure du contenu et les exceptions de taille ou d’espacement.

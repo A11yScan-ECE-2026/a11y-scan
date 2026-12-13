@@ -7,9 +7,9 @@
     "doc": "docs"
   },
   "scripts": {
-    "test": "node --test",
+    "test": "node --test account.test.js scan.test.js ui.test.js",
     "start": "node --env-file-if-exists=.env server.js",
-    "lint": "node --check server.js && node --check audits.js && node --check audit-queue.js && node --check worker-queue.js && node --check billing.js && node --check scan.js && node --check rules.js && node --check public/app.js"
+    "lint": "node --check server.js && node --check audits.js && node --check audit-queue.js && node --check audit-target.js && node --check worker-queue.js && node --check billing.js && node --check scan.js && node --check rules.js && node --check public/app.js"
   },
   "keywords": [],
   "author": "",
