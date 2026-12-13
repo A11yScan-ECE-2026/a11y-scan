@@ -44,3 +44,13 @@ test('cinq contrôles WCAG, cas positifs et négatifs',async t=>{
   }
  })
 })
+
+test('signale les vérifications de focus, régions et petites cibles',async()=>{
+ const html='<html lang="fr"><title>Contrôles</title><main>Zone 1</main><main>Zone 2</main>'+
+  '<button style="width:16px;height:16px;padding:0;outline:none">A</button>'+
+  '<button style="width:16px;height:16px;padding:0">B</button></html>'
+ const result=await scan(html)
+ for(const criterion of ['2.4.7','1.3.1','2.5.8']){
+  assert.ok(result.errors.some(issue=>issue.wcag===criterion),criterion)
+ }
+})

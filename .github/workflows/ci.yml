@@ -16,3 +16,15 @@ jobs:
         run: docker compose run --rm --no-deps app npm run lint
       - name: Tests API, moteur et navigateur
         run: docker compose run --rm --no-deps app npm test
+      - name: Tests du crawler
+        run: docker compose run --rm --no-deps worker npm test
+      - name: Audit réel depuis React et export PDF
+        run: |
+          docker compose up -d redis test-site worker
+          docker compose run --rm --no-deps app node scripts/verify-worker.cjs
+      - name: Journaux du worker en cas d’échec
+        if: failure()
+        run: docker compose logs redis worker test-site
+      - name: Arrêter les services
+        if: always()
+        run: docker compose down --volumes

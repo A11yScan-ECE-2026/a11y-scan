@@ -927,7 +927,7 @@
     }
   },
   "x-audit-worker": {
-    "description": "Contrat local proposé à valider avec Brahim. Aucun point d’entrée HTTP pour les callbacks. enqueue doit rejeter uniquement avant acceptation du job. Injecter un adaptateur de mode worker dans create() de server.js.",
+    "description": "Le producteur transmet le job via BullMQ. Le worker publie sa progression et son résultat dans Redis. Le serveur lit ces données et valide le rapport avant d’écrire dans SQLite. Aucun callback HTTP.",
     "jobSchema": {
       "type": "object",
       "required": [

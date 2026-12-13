@@ -25,6 +25,13 @@ function create(file='data/app.sqlite',scan=require('./scan'),env=process.env,qu
  if(queue===simulation){
   for(const job of audits.resumeSimulation()) queue.enqueue(job,audits.updates(job.auditId))
  }
+ if(queue.resume){
+  for(const job of audits.pendingWorker()) {
+   queue.resume(job,audits.updates(job.auditId)).catch(()=>{
+    audits.fail(job.auditId,'L’audit n’a pas pu être repris.',true)
+   })
+  }
+ }
  app.disable('x-powered-by')
  app.use(express.static('public'))
  app.use('/dashboard',express.static('frontend/dist'))
@@ -96,6 +103,10 @@ function create(file='data/app.sqlite',scan=require('./scan'),env=process.env,qu
    (local?(url!==undefined||typeof html!=='string'||!html.trim()):!target))return res.sendStatus(400)
   if(!sql('SELECT id FROM projects WHERE uid=? AND id=?').get(id,project))return res.sendStatus(404)
   if(local&&busy)return res.sendStatus(503)
+  if(!local&&queue.validate){
+   try{queue.validate(target)}
+   catch(error){return res.status(403).json({error:error.message})}
+  }
   const job=audits.reserve(id,project,local?'html':queue.mode,target)
   if(!job)return res.sendStatus(429)
   const {auditId,status}=job
@@ -139,8 +150,14 @@ function parseAuditUrl(value){
 }
 if(require.main===module){
  require('fs').mkdirSync('data',{recursive:true})
- create().listen(Number(process.env.PORT||3000),process.env.BIND||'127.0.0.1',()=>{
+ const queue=process.env.REDIS_URL?require('./worker-queue')(process.env):simulation
+ const server=create(undefined,undefined,process.env,queue).listen(Number(process.env.PORT||3000),process.env.BIND||'127.0.0.1',()=>{
   console.log(process.env.APP_URL||'http://localhost:3000')
+ })
+ if(queue.close) for(const signal of ['SIGINT','SIGTERM']) process.once(signal,async()=>{
+  server.close()
+  await queue.close()
+  process.exit(0)
  })
 }
 module.exports=create

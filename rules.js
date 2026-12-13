@@ -42,5 +42,42 @@ module.exports = function audit(){
   const a=lum(s.color),b=lum(s.backgroundColor),size=parseFloat(s.fontSize)
   return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)<(size>=24||size>=18.67&&+s.fontWeight>=700?3:4.5)
  },'1.4.3','Augmenter le contraste du texte.')
+ // Contrôles conservateurs sur le focus et les cibles visibles.
+ const controls = 'button:not(:disabled),input:not(:disabled):not([type=hidden]),select:not(:disabled),textarea:not(:disabled),[role=button][tabindex]'
+ const visible = element => element.getClientRects().length > 0 &&
+  getComputedStyle(element).visibility === 'visible' && !element.closest('[inert]')
+ check(controls, element => {
+  if (!visible(element) || element.tabIndex < 0) return false
+  const style = () => {
+   const value = getComputedStyle(element)
+   return [value.outlineStyle, value.outlineWidth, value.boxShadow, value.borderColor, value.backgroundColor, value.color]
+  }
+  const before = style()
+  element.focus({preventScroll:true})
+  const after = style()
+  const focused = document.activeElement === element
+  if (focused) element.blur()
+  return focused && (after[0] === 'none' || after[1] === '0px') &&
+   before.slice(2).every((value, index) => value === after[index + 2])
+ },'2.4.7','Vérifier que le clavier affiche un indicateur de focus visible.')
+ check('main,[role=main]', element => visible(element) &&
+  [...document.querySelectorAll('main,[role=main]')].filter(visible).length > 1,
+  '1.3.1','Vérifier les régions principales et laisser une seule région principale visible.')
+ const targets = [...document.querySelectorAll(controls)].filter(visible)
+ check(controls, element => {
+  if (!visible(element)) return false
+  const box = element.getBoundingClientRect()
+  if (box.width >= 24 && box.height >= 24) return false
+  const x = box.left + box.width / 2, y = box.top + box.height / 2
+  return targets.some(other => {
+   if (other === element || other.contains(element) || element.contains(other)) return false
+   const rect = other.getBoundingClientRect()
+   const small = rect.width < 24 || rect.height < 24
+   if (small) return Math.hypot(x - rect.left - rect.width / 2, y - rect.top - rect.height / 2) < 24
+   const dx = Math.max(rect.left - x, 0, x - rect.right)
+   const dy = Math.max(rect.top - y, 0, y - rect.bottom)
+   return Math.hypot(dx, dy) < 12
+  })
+ },'2.5.8','Agrandir ou espacer cette petite cible. Vérifier les exceptions qui s’appliquent.')
  return errors
 }

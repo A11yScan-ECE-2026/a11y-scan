@@ -110,6 +110,10 @@ function openAudits(db) {
         fail: () => fail.run('Le traitement de l’audit a échoué.', 1, auditId)
       }
     },
+    pendingWorker() {
+      return db.prepare(`SELECT id AS auditId, project AS projectId, url, max_pages AS maxPages
+        FROM audits WHERE mode = 'worker' AND status IN ('queued', 'running')`).all()
+    },
     resumeSimulation() {
       db.exec("UPDATE audits SET status = 'queued', progress = 0 WHERE mode = 'simulation' AND status = 'running'")
       return pending.all()
