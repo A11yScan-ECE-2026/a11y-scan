@@ -1,3 +1,4 @@
+import { installTargetRoutes, readTarget } from './targets.js';
 import { config } from "./config.js";
 import { loadRobots } from "./robots.js";
 import { normalizeUrl, isSameSite } from "./urls.js";
@@ -8,11 +9,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * Parcours en largeur d'un site (même domaine), avec limites et robots.txt.
  * onPage(page, url, stats) est appelé pour chaque page chargée.
  */
-export async function crawl({ context, startUrl, maxPages, maxDepth, onPage }) {
+export async function crawl({ context, connection, startUrl, maxPages, maxDepth, onPage }) {
   const start = new URL(startUrl);
-  const robots = await loadRobots(start.origin, config.userAgent);
+  const robots = await loadRobots(start.origin, config.userAgent, connection);
 
+  if (robots.unavailable) throw Error('Lecture de robots.txt impossible.');
+  await installTargetRoutes(context, start.origin, config.userAgent, connection, robots);
   const first = normalizeUrl(start.href, start.href);
+  if (!first) throw Error('Page HTML inaccessible.');
   const seen = new Set([first]);
   const queue = [{ url: first, depth: 0 }];
   const skippedByRobots = [];
@@ -29,7 +33,13 @@ export async function crawl({ context, startUrl, maxPages, maxDepth, onPage }) {
 
     const page = await context.newPage();
     try {
-      const res = await page.goto(url, {
+      const target = new URL(url);
+      if (target.origin !== start.origin || target.username || target.password) continue;
+      const doc = await readTarget(target, config.userAgent, connection, robots.isAllowed);
+      if (doc.status >= 400) throw Error('Page indisponible (HTTP ' + doc.status + ').');
+      seen.add(doc.finalUrl);
+      context.documents.set(doc.finalUrl, doc);
+      const res = await page.goto(doc.finalUrl, {
         waitUntil: "load",
         timeout: config.pageTimeoutMs,
       });
@@ -41,7 +51,7 @@ export async function crawl({ context, startUrl, maxPages, maxDepth, onPage }) {
       }
       const type = res?.headers()["content-type"] || "";
       if (!type.includes("text/html")) continue;
-      if (!isSameSite(page.url(), startUrl)) continue; // redirection vers un autre domaine
+      if (new URL(page.url()).origin !== start.origin || !robots.isAllowed(page.url())) continue; // redirection vers un autre domaine
 
       analyzed++;
       await onPage(page, page.url(), { analyzed, queued: queue.length, maxPages });
@@ -57,12 +67,17 @@ export async function crawl({ context, startUrl, maxPages, maxDepth, onPage }) {
         }
       }
     } catch (err) {
-      errors.push({ url, error: err.message });
+      errors.push({ url, error: /timeout|abort/i.test(err.message) ? 'Délai de chargement dépassé.' : err.message });
     } finally {
+      if (queue.length && analyzed < maxPages) {
+        if (robots.crawlDelay > 30) queue.length = 0;
+        else await sleep(Math.max(config.delayMs, (robots.crawlDelay || 0) * 1000));
+      }
+      context.documents.clear();
       await page.close();
     }
 
-    await sleep(Math.max(config.delayMs, (robots.crawlDelay || 0) * 1000));
+
   }
 
   return { analyzed, skippedByRobots, errors };

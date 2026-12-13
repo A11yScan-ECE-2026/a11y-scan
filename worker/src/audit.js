@@ -1,7 +1,8 @@
 import { createRequire } from 'node:module';
 import { config } from './config.js';
 import { crawl } from './crawler.js';
-import { installTargetRoutes } from './targets.js';
+import { resolveTarget } from './network.js';
+
 
 const require = createRequire(import.meta.url);
 const rules = require('../../rules.js');
@@ -13,6 +14,7 @@ export async function runAudit(job, browser) {
   if (!Number.isSafeInteger(maxPages) || maxPages < 1 || maxPages > 25) {
     throw new Error('Plafond de pages invalide.');
   }
+  const connection = await resolveTarget(origin);
   const context = await browser.newContext({
     userAgent: config.userAgent,
     serviceWorkers: 'block',
@@ -21,15 +23,17 @@ export async function runAudit(job, browser) {
   const pages = [];
   let capturesLeft = 24;
   try {
-    await installTargetRoutes(context, origin, config.userAgent);
+    context.setDefaultTimeout(4000);
     await job.updateProgress(1);
     const summary = await crawl({
-      context,
+      context, connection,
       startUrl: url,
       maxPages,
       maxDepth: Math.min(config.maxDepth, 5),
       onPage: async (page, pageUrl) => {
+        if (maxPages === 1) await job.updateProgress(35);
         const errors = await page.evaluate(rules);
+        if (maxPages === 1) await job.updateProgress(60);
         for (const issue of errors.slice(0, Math.min(8, capturesLeft))) {
           const element = page.locator(issue.css).first();
           try {
@@ -38,6 +42,7 @@ export async function runAudit(job, browser) {
             try {
               issue.image = (await page.screenshot({ type: 'jpeg', quality: 56, timeout: 3000 })).toString('base64');
               capturesLeft--;
+              if (maxPages === 1) await job.updateProgress(60 + Math.floor(35 * (24 - capturesLeft) / Math.min(8, errors.length)));
             } finally {
               await element.evaluate(node => node.style.removeProperty('outline')).catch(() => {});
             }
@@ -50,7 +55,7 @@ export async function runAudit(job, browser) {
         await job.updateProgress(Math.min(99, Math.round(pages.length / maxPages * 100)));
       },
     });
-    if (!pages.length) throw new Error('Aucune page HTML analysable.');
+    if (!pages.length) throw new Error(summary.skippedByRobots.length ? 'Accès refusé par robots.txt.' : summary.errors[0]?.error || 'Page HTML inaccessible.');
     return {
       score: Math.round(pages.reduce((sum, page) => sum + page.score, 0) / pages.length),
       errors: pages.flatMap(page => page.errors.map(({ image, ...issue }) => issue)),

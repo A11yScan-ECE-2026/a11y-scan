@@ -63,7 +63,7 @@ button {
 
 .brand span {
   color: #9aa8bd;
-  font-size: 11px;
+  font-size: 14px;
 }
 
 .nav-label {
@@ -164,8 +164,8 @@ button {
 }
 
 .breadcrumb {
-  color: #929caf;
-  font-size: 11px;
+  color: #465d71;
+  font-size: 14px;
 }
 
 .topbar h1 {
@@ -184,7 +184,7 @@ button {
   border: 1px solid #f6e5b9;
   border-radius: 20px;
   padding: 8px 12px;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.5px;
 }
@@ -201,6 +201,8 @@ button {
 }
 
 .welcome {
+  background:white;
+  padding:20px;
   gap: 15px;
   margin-bottom: 22px;
 }
@@ -211,7 +213,7 @@ button {
 }
 
 .welcome p {
-  color: #8993a5;
+  color: #465d71;
   font-size: 12px;
   margin: 0;
 }
@@ -223,10 +225,10 @@ button {
   gap: 9px;
   border: 0;
   border-radius: 9px;
-  background: #4f46e5;
+  background: #006c64;
   color: white;
   padding: 12px 17px;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 650;
   transition: 0.2s;
 }
@@ -254,7 +256,7 @@ button {
   height: 43px;
   display: grid;
   place-items: center;
-  color: #4f46e5;
+  color: #006c64;
   background: #eef0ff;
   border-radius: 11px;
 }
@@ -267,7 +269,7 @@ button {
 
 .website-info span,
 .website-info small {
-  color: #929caf;
+  color: #465d71;
   font-size: 10px;
 }
 
@@ -280,7 +282,7 @@ button {
   align-items: center;
   gap: 6px;
   margin-left: auto;
-  color: #13834b;
+  color: #06623b;
   background: #eaf8ef;
   padding: 8px 11px;
   border-radius: 20px;
@@ -290,7 +292,7 @@ button {
 .external-button {
   border: 0;
   background: transparent;
-  color: #8490a2;
+  color: #465d71;
   padding: 8px;
 }
 
@@ -316,12 +318,12 @@ button {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  color: #7f899c;
+  color: #465d71;
   font-size: 10px;
 }
 
 .metric-top svg {
-  color: #6675a1;
+  color: #465d71;
   flex-shrink: 0;
 }
 
@@ -333,17 +335,17 @@ button {
 }
 
 .metric-value.red-text {
-  color: #dc4b5a;
+  color: #b42d41;
 }
 
 .metric-card small {
-  color: #939cad;
-  font-size: 9px;
+  color: #465d71;
+  font-size: 12px;
 }
 
 .metric-value span {
   font-size: 14px;
-  color: #9ca5b3;
+  color: #465d71;
   font-weight: 500;
 }
 
@@ -391,7 +393,7 @@ button {
 .panel-heading p,
 .page-section > p {
   font-size: 10px;
-  color: #929caf;
+  color: #465d71;
   margin: 0;
 }
 
@@ -406,7 +408,7 @@ button {
 }
 
 .red-text {
-  color: #dc4b5a;
+  color: #b42d41;
 }
 
 /* ISSUES */
@@ -417,7 +419,7 @@ button {
 
 .count-badge {
   background: #eef0ff;
-  color: #4f46e5;
+  color: #006c64;
   padding: 7px 11px;
   border-radius: 20px;
   font-size: 10px;
@@ -438,7 +440,7 @@ button {
   border: 1px solid #e5e9f0;
   border-radius: 8px;
   padding: 0 11px;
-  color: #8d98aa;
+  color: #465d71;
   min-width: 100px;
 }
 
@@ -473,9 +475,9 @@ button {
 }
 
 .issues-table th {
-  color: #8993a5;
+  color: #465d71;
   background: #f8f9fc;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 650;
 }
 
@@ -487,7 +489,7 @@ button {
 }
 
 .issues-table td {
-  color: #687386;
+  color: #465d71;
   font-size: 10px;
 }
 
@@ -500,23 +502,23 @@ button {
   display: inline-block;
   border-radius: 20px;
   padding: 6px 9px;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 650;
   white-space: nowrap;
 }
 
 .severity.critical {
-  color: #c83d49;
+  color: #a32134;
   background: #fff0f1;
 }
 
 .severity.medium {
-  color: #b66a0a;
+  color: #864504;
   background: #fff5e7;
 }
 
 .severity.low {
-  color: #16834a;
+  color: #06623b;
   background: #eaf8ef;
 }
 
@@ -526,7 +528,7 @@ button {
   gap: 5px;
   border: 1px solid #e4e7f0;
   background: white;
-  color: #4f46e5;
+  color: #006c64;
   border-radius: 6px;
   padding: 6px 9px;
   font-size: 10px;
@@ -549,8 +551,8 @@ button {
 
 .detail-kicker {
   display: block;
-  color: #8993a5;
-  font-size: 9px;
+  color: #465d71;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 1px;
   margin-bottom: 9px;
@@ -578,7 +580,7 @@ button {
 
 .detail-label {
   display: block;
-  color: #8993a5;
+  color: #465d71;
   font-size: 10px;
   margin-bottom: 9px;
 }
@@ -589,7 +591,7 @@ button {
 
 .detail-grid code {
   font-size: 10px;
-  color: #4f46e5;
+  color: #006c64;
   overflow-wrap: anywhere;
 }
 
@@ -602,7 +604,7 @@ button {
   color: #b8d7ff;
   padding: 17px;
   border-radius: 8px;
-  font-size: 11px;
+  font-size: 14px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.6;
@@ -613,7 +615,7 @@ button {
   align-items: flex-start;
   gap: 12px;
   background: #eef9f2;
-  color: #16834a;
+  color: #06623b;
   border: 1px solid #d9f0e1;
   border-radius: 9px;
   padding: 15px;
@@ -625,12 +627,12 @@ button {
 }
 
 .solution-box strong {
-  font-size: 11px;
+  font-size: 14px;
 }
 
 .solution-box p {
   color: #536c5c;
-  font-size: 11px;
+  font-size: 14px;
   line-height: 1.6;
   margin: 7px 0 0;
 }
@@ -651,11 +653,11 @@ button {
   padding: 15px 4px;
   border-bottom: 1px solid #edf0f5;
   font-size: 12px;
-  color: #687386;
+  color: #465d71;
 }
 
 .history-row strong {
-  color: #4f46e5;
+  color: #006c64;
 }
 
 .page-section .primary-button {
@@ -664,7 +666,7 @@ button {
 
 .footer {
   text-align: center;
-  color: #a0a8b5;
+  color: #465d71;
   font-size: 10px;
   padding: 15px;
 }
@@ -778,3 +780,46 @@ button {
 .profile strong { overflow-wrap: anywhere; }
 .history-row { flex-wrap: wrap; gap: .75rem; }
 button:disabled { opacity: .65; cursor: default; }
+
+:root, body {background:#f3f7f8;color:#102941}
+.sidebar {background:#102941}
+.profile strong {overflow-wrap:anywhere;white-space:normal}
+.profile > div {min-width:0}
+.brand-logo,.primary-button,.nav-link.active,.avatar {background:#006c64;color:white}
+.primary-button:hover,.nav-link.active:hover {background:#00534d}
+.demo-label {color:#075b54;background:#d8f3ec}
+.panel,.welcome {border:1px solid #d5e1e4;border-radius:18px;box-shadow:0 4px 14px #10294105}
+section[aria-label="Lancer un audit"] {padding:clamp(18px,3vw,32px);border-top:4px solid #00776d}
+.audit-launch {display:grid;grid-template-columns:minmax(120px,1fr) minmax(200px,2.7fr) auto;gap:14px;align-items:end}
+.audit-launch label {min-width:0;display:grid;gap:8px;font-weight:600}
+.audit-launch input,.audit-launch select,.audit-launch button {height:48px;width:100%;min-width:0;border-radius:10px}
+.audit-launch input,.audit-launch select {border:1px solid #829ba6;padding:10px;background:white;color:#102941}
+progress {accent-color:#006c64;width:100%;margin-top:16px}
+:focus-visible {outline:3px solid #d5810a;outline-offset:3px}
+@media(max-width:1050px){.audit-launch {grid-template-columns:1fr}}
+.account-links,.job-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 0}
+.account-links{justify-content:flex-end}
+.account-links a,.account-links button,.job-row button{color:#00665f;font-weight:650;font-size:15px}
+.account-links button,.job-row button{background:#e2f5ef;border:1px solid #8fc2b5;border-radius:9px;padding:9px 14px}
+.job-row{border-bottom:1px solid #dae6ea}
+.job-row span{flex:1;overflow-wrap:anywhere;min-width:120px}
+
+.sidebar{position:sticky;top:0;height:100vh;overflow:auto}
+.nav-link,.panel p,.metric-card small,.detail-button,.issues-table td{font-size:14px}
+.nav-label,.brand span,.profile span{color:#c4d6e5}
+.history-row,.website-info,.detail-panel,.issues-table td{overflow-wrap:anywhere;min-width:0}
+.website-info strong{white-space:normal}
+.detail-button{min-height:40px}
+.chart-area{overflow:hidden}
+.main-content{max-width:1500px;margin:auto;margin-top:0}
+.audit-launch button{background:#006c64}
+@media(max-width:760px){
+.app{display:block}
+.sidebar{display:block;width:100%;height:auto;position:static;padding:14px}
+.navigation{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.brand{margin:0 0 12px}.nav-label,.sidebar-bottom{display:none}
+.nav-link{padding:10px 6px;gap:6px}
+.demo-label{display:block}
+.website-card,.history-row{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}

@@ -54,3 +54,14 @@ test('signale les vérifications de focus, régions et petites cibles',async()=>
   assert.ok(result.errors.some(issue=>issue.wcag===criterion),criterion)
  }
 })
+
+test('contraste hérité, ARIA, titres, cadres, vidéo et contrôles masqués',async t=>{
+ const browser=await require('playwright').chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
+ t.after(()=>browser.close())
+ const page=await browser.newPage({offline:true})
+ const run=async html=>{await page.setContent(html);return page.evaluate(require('./rules'))}
+ const errors=await run('<html lang="fr"><title> </title><h2></h2><p style="color:#aaa">Texte</p><iframe></iframe><video src="v"></video><div role="checkbox" aria-labelledby="absent"></div><input type="image"><select><option>A</option></select>')
+ for(const code of ['2.4.2','2.4.6','1.4.3','1.2.2','1.1.1','3.3.2'])assert.ok(errors.some(e=>e.wcag===code),code)
+ assert.equal(errors.filter(e=>e.wcag==='4.1.2').length,3)
+ assert.deepEqual(await run('<html lang="fr"><title>Test</title><h2>Titre</h2><p>Texte</p><iframe title="Carte"></iframe><video src="v"><track kind="captions" src="v.vtt"></video><div role="checkbox" aria-checked="true" aria-label="Choix"></div><img hidden><img role="presentation"><select aria-label="Pays"><option>A</option></select>'),[])
+})

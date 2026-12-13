@@ -6,6 +6,7 @@ function openWorkerQueue(env) {
   const connection = { host: hostname, port: Number(port || 6379), db: Number(pathname.slice(1) || 0),
     username: username || undefined, password: password ? decodeURIComponent(password) : undefined,
     connectTimeout: 2500, maxRetriesPerRequest: 1, enableOfflineQueue: false }
+  const jobPrefix = env.AUDIT_JOB_PREFIX || 'audit-'
   const name = env.AUDIT_QUEUE || 'audits'
   const queue = new Queue(name, { connection })
   const events = new QueueEvents(name, { connection: { ...connection, enableOfflineQueue: true, maxRetriesPerRequest: null } })
@@ -36,7 +37,9 @@ function openWorkerQueue(env) {
       updates.complete(result)
     } catch (error) {
       console.error('[audit]', job.id, error.message)
-      updates.fail()
+      const reason = error.message
+      const safe = /^(Page indisponible \(HTTP \d{3}\)\.|Accès refusé par robots.txt\.|Lecture de robots.txt impossible\.|Redirection non autorisée.*|Domaine sans adresse IPv4 publique autorisée\.|Délai de chargement dépassé\.|Page HTML inaccessible\.)$/
+      updates.fail(safe.test(reason) ? reason : 'Site indisponible. Vérifiez le domaine et sa connexion HTTPS.')
     } finally {
       clearInterval(timer)
     }
@@ -48,14 +51,14 @@ function openWorkerQueue(env) {
     async enqueue(input, updates) {
       await queue.waitUntilReady()
       const job = await queue.add('site-audit', input, {
-        jobId: 'audit-' + input.auditId,
+        jobId: jobPrefix + input.auditId,
         removeOnComplete: { age: 3600, count: 100 },
         removeOnFail: { age: 3600, count: 100 },
       })
       void track(job, updates)
     },
     async resume(input, updates) {
-      const job = await Job.fromId(queue, 'audit-' + input.auditId)
+      const job = await Job.fromId(queue, jobPrefix + input.auditId)
       if (!job) throw Error('Travail absent de la file')
       void track(job, updates)
     },

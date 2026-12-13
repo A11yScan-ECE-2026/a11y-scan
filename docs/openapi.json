@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "A11y Scan local",
-    "version": "0.2.0"
+    "version": "1.1.0-rc"
   },
   "components": {
     "securitySchemes": {
@@ -42,6 +42,12 @@
             "type": "string",
             "contentEncoding": "base64",
             "contentMediaType": "image/jpeg"
+          },
+          "level": {
+            "enum": [
+              "A",
+              "AA"
+            ]
           }
         }
       },
@@ -354,7 +360,7 @@
     },
     "/api/me": {
       "get": {
-        "summary": "Profil, projets, quotas, mode URL et historique des 20 derniers audits terminés ayant un score",
+        "summary": "Profil, projets, quotas, mode URL et historique des 100 derniers audits terminés ayant un score",
         "responses": {
           "200": {
             "description": "Profil du compte connecté",
@@ -422,7 +428,8 @@
                     "auditMode": {
                       "enum": [
                         "simulation",
-                        "worker"
+                        "worker",
+                        "offline"
                       ]
                     },
                     "projects": {
@@ -477,6 +484,39 @@
                               "html",
                               "simulation",
                               "worker"
+                            ]
+                          },
+                          "url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "pending": {
+                      "type": "array",
+                      "description": "Audits URL en cours du compte, à suivre par GET /api/audits/{id}.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "auditId": {
+                            "type": "integer"
+                          },
+                          "projectId": {
+                            "type": "integer"
+                          },
+                          "url": {
+                            "type": "string"
+                          },
+                          "progress": {
+                            "type": "integer"
+                          },
+                          "status": {
+                            "enum": [
+                              "queued",
+                              "running"
                             ]
                           }
                         }
@@ -561,7 +601,7 @@
     "/api/audits": {
       "post": {
         "summary": "Lancer un audit sur un projet du compte connecté",
-        "description": "La forme HTML exécute Chromium hors ligne et renvoie le résultat immédiatement. La forme URL réserve un audit sur le mois UTC, fixe maxPages selon l’offre (1 ou 25), puis remet un AuditJob à la file. Le paramètre project correspond à l’identifiant renvoyé par POST /api/projects.",
+        "description": "HTML hors ligne ou URL publique HTTP(S) sur port standard avec Docker. Exception de démonstration http://test-site/. Crédit réservé au lancement.",
         "requestBody": {
           "required": true,
           "content": {
@@ -683,7 +723,7 @@
             "description": "Session requise"
           },
           "403": {
-            "description": "Origine ou type de contenu refusé"
+            "description": "Origine refusée ou worker non configuré"
           },
           "404": {
             "description": "Projet inconnu ou appartenant à un autre compte"
@@ -971,7 +1011,7 @@
   "servers": [
     {
       "url": "/",
-      "description": "Origine du serveur A11y Scan, http://localhost:3000 par défaut"
+      "description": "Origine du serveur A11y Scan, http://localhost:18081 par défaut"
     }
   ]
 }
