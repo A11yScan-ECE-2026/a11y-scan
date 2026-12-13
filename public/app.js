@@ -91,19 +91,30 @@ handle('new','onsubmit',async()=>{
 el('projects').onchange=()=>el('reset').click()
 el('url-audit').onsubmit=async e=>{
  e.preventDefault()
- const status=el('url-status'),button=el('run-url'),issues=el('url-results')
+ const button=el('run-url'),status=document.createElement('span'),issues=document.createElement('div')
+ status.style.display='block'
+ el('url-status').prepend(status)
+ el('url-results').replaceChildren(issues)
+ const url=el('url').value
  issues.replaceChildren()
  const project=Number(el('projects').value)
  if(!project){status.textContent='Crée un projet avant de lancer un audit.';return}
  button.disabled=true
  try{
-  const {auditId}=await request('audits',{project,url:el('url').value})
+  const {auditId}=await request('audits',{project,url})
+  button.disabled=false
+  if(el('url').value===url)el('url').value=''
+  monitor(auditId,url,status,issues)
+ }catch(err){status.textContent=err.message;button.disabled=false}
+}
+async function monitor(auditId,url,status,issues){
+ try{
   const labels={queued:'En file',running:'En cours',completed:'Terminé',failed:'Échec'}
   let audit
   do{
    audit=await request('audits/'+auditId)
    const mode=audit.mode==='simulation'?' (simulation)':''
-   status.textContent=labels[audit.status]+mode+' · '+audit.progress+' %'
+   status.textContent='#'+auditId+' · '+url+' · '+labels[audit.status]+mode+' · '+audit.progress+' %'
    if(audit.status==='queued'||audit.status==='running')await new Promise(resolve=>setTimeout(resolve,300))
    else break
   }while(true)
@@ -111,10 +122,11 @@ el('url-audit').onsubmit=async e=>{
   if(audit.result){
    if(audit.score!==null)status.textContent+=' · '+audit.score+'/100'
    renderIssues(audit.result.errors||[],issues)
+   const link=document.createElement("a");link.href="/dashboard/?audit="+auditId;link.textContent="Voir les captures et exporter le PDF →";status.append(document.createElement("br"),link)
   }
   await refresh()
  }catch(err){status.textContent=err.message}
- finally{button.disabled=false}
+
 }
 handle('logout','onclick',async()=>{await request('logout',{});location.reload()})
 for(const id of ['checkout','portal'])handle(id,'onclick',async()=>location.assign((await request(id,{})).url))

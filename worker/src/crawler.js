@@ -8,9 +8,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * Parcours en largeur d'un site (même domaine), avec limites et robots.txt.
  * onPage(page, url, stats) est appelé pour chaque page chargée.
  */
-export async function crawl({ context, startUrl, maxPages, maxDepth, onPage }) {
+export async function crawl({ context, connection, startUrl, maxPages, maxDepth, onPage }) {
   const start = new URL(startUrl);
-  const robots = await loadRobots(start.origin, config.userAgent);
+  const robots = await loadRobots(start.origin, config.userAgent, connection);
 
   const first = normalizeUrl(start.href, start.href);
   const seen = new Set([first]);

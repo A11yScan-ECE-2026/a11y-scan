@@ -2,7 +2,7 @@ import http from 'node:http';
 import https from 'node:https';
 
 // Le navigateur ne contacte que l’origine configurée, via ce transport GET borné.
-export async function installTargetRoutes(context, origin, userAgent) {
+export async function installTargetRoutes(context, origin, userAgent, connection) {
   await context.routeWebSocket('**/*', socket => socket.close());
   await context.route('**/*', async route => {
     const request = route.request();
@@ -11,7 +11,7 @@ export async function installTargetRoutes(context, origin, userAgent) {
       return route.abort();
     }
     try {
-      const response = await readTarget(url, userAgent);
+      const response = await readTarget(url, userAgent, connection);
       await route.fulfill(response);
     } catch {
       await route.abort().catch(() => {});
@@ -19,11 +19,11 @@ export async function installTargetRoutes(context, origin, userAgent) {
   });
 }
 
-function readTarget(url, userAgent) {
+export function readTarget(url, userAgent, connection) {
   const client = url.protocol === 'https:' ? https : http;
   return new Promise((resolve, reject) => {
     const request = client.get(url, {
-      headers: { 'user-agent': userAgent },
+      ...connection, headers: { 'user-agent': userAgent },
       signal: AbortSignal.timeout(8000),
     }, response => {
       const status = response.statusCode;

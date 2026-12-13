@@ -778,3 +778,26 @@ button {
 .profile strong { overflow-wrap: anywhere; }
 .history-row { flex-wrap: wrap; gap: .75rem; }
 button:disabled { opacity: .65; cursor: default; }
+
+:root, body {background:#f3f7f8;color:#102941}
+.sidebar {background:#102941}
+.profile strong {overflow-wrap:anywhere;white-space:normal}
+.profile > div {min-width:0}
+.brand-logo,.primary-button,.nav-link.active,.avatar {background:#006c64;color:white}
+.primary-button:hover,.nav-link.active:hover {background:#00534d}
+.demo-label {color:#075b54;background:#d8f3ec}
+.panel,.welcome {border:1px solid #d5e1e4;border-radius:18px;box-shadow:0 4px 14px #10294105}
+section[aria-label="Lancer un audit"] {padding:clamp(18px,3vw,32px);border-top:4px solid #00776d}
+.audit-launch {display:grid;grid-template-columns:minmax(120px,1fr) minmax(200px,2.7fr) auto;gap:14px;align-items:end}
+.audit-launch label {min-width:0;display:grid;gap:8px;font-weight:600}
+.audit-launch input,.audit-launch select,.audit-launch button {height:48px;width:100%;min-width:0;border-radius:10px}
+.audit-launch input,.audit-launch select {border:1px solid #829ba6;padding:10px;background:white;color:#102941}
+progress {accent-color:#006c64;width:100%;margin-top:16px}
+:focus-visible {outline:3px solid #d5810a;outline-offset:3px}
+@media(max-width:1050px){.audit-launch {grid-template-columns:1fr}}
+.account-links,.job-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 0}
+.account-links{justify-content:flex-end}
+.account-links a,.account-links button,.job-row button{color:#00665f;font-weight:650;font-size:15px}
+.account-links button,.job-row button{background:#e2f5ef;border:1px solid #8fc2b5;border-radius:9px;padding:9px 14px}
+.job-row{border-bottom:1px solid #dae6ea}
+.job-row span{flex:1;overflow-wrap:anywhere;min-width:120px}

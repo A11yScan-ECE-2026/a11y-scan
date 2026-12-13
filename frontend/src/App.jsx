@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useMemo, useState } from "react";
 import {
   ShieldCheck, LayoutDashboard, FileText, History,
   Settings, Search, Download, AlertTriangle,
@@ -24,6 +24,8 @@ const severityClass = {
 function App() {
 const [account, setAccount] = useState(null);
 const [record, setRecord] = useState(null);
+const selected = useRef(null);
+const [jobs,setJobs] = useState({});
 const [busy, setBusy] = useState(false);
 const [message, setMessage] = useState("");
 const [selectedIssue, setSelectedIssue] = useState(null);
@@ -33,6 +35,8 @@ useEffect(() => {
   fetch("/api/me", { signal: controller.signal }).then(async response => {
     if (!response.ok) throw new Error(response.status === 401 ? "Connectez-vous depuis l’espace compte." : "Compte indisponible.");
     setAccount(await response.json());
+    const requested=new URLSearchParams(location.search).get("audit");
+    if(requested && /^\d+$/.test(requested)) await reopen(requested);
   }).catch(error => {
     if (error.name !== "AbortError") setMessage(error.message);
   });
@@ -56,6 +60,7 @@ async function reopen(id) {
     if (!response.ok) throw new Error("Impossible de charger le rapport.");
     const audit = await response.json();
     if (!audit.result) throw new Error("Seul le score de cet ancien audit est disponible.");
+    selected.current = audit.auditId;
     displayAudit(audit);
     window.scrollTo(0, 0);
   } catch (error) {
@@ -70,7 +75,7 @@ async function launch(event) {
   const data = new FormData(event.currentTarget);
   setBusy(true);
   setMessage("");
-  displayAudit(null);
+  const input = event.currentTarget.elements.url;
   try {
     const response = await fetch("/api/audits", {
       method: "POST",
@@ -83,12 +88,27 @@ async function launch(event) {
     }
     const location = response.headers.get("Location");
     if (!location || !/^\/api\/audits\/\d+$/.test(location)) throw new Error("Lien de suivi invalide.");
+    const id = Number(location.split("/").pop());
+    selected.current = id;
+    displayAudit(null);
+    if(input.value===data.get("url")) input.value="";
+    setBusy(false);
+    follow(location,id);
+  } catch(error) {
+    setMessage(error.message);
+    setBusy(false);
+  }
+}
+
+async function follow(location,id){
+  try {
     const deadline = Date.now() + 120000;
     while (Date.now() < deadline) {
       const status = await fetch(location, { cache: "no-store" });
       if (!status.ok) throw new Error("Suivi indisponible (" + status.status + ").");
       const audit = await status.json();
-      setRecord(audit);
+      setJobs(previous=>({...previous,[id]:{url:audit.url,status:audit.status,progress:audit.progress}}));
+      if(selected.current===id) setRecord(audit);
       if (audit.status === "completed" || audit.status === "failed") {
         const updated = await fetch("/api/me");
         if (updated.ok) setAccount(await updated.json());
@@ -96,11 +116,9 @@ async function launch(event) {
       }
       await new Promise(resolve => setTimeout(resolve, 600));
     }
-    setMessage("L’audit se poursuit côté serveur. Consultez le suivi depuis l’espace compte.");
+    setMessage("Consultez les résultats dans Historique dès la fin du traitement.");
   } catch (error) {
     setMessage(error.message);
-  } finally {
-    setBusy(false);
   }
 }
 
@@ -165,372 +183,73 @@ const totalPages = pages.length;
 
   
 function exportPDF() {
-  if (record?.status !== 'completed') return;
+  if (record?.status !== "completed") return;
   const doc = new jsPDF();
-  const today = new Date().toLocaleDateString("fr-FR");
-
-  // Informations provenant des données de l'audit
-  const site = (auditData.site && (auditData.site + (simulation ? ' (simulation)' : ''))) || "Site non renseigné";
-  const score = auditData.score ?? 0;
-
-  const total = issues.length;
-  const critical = issues.filter(
-    (i) => i.severity === "Critique"
-  ).length;
-  const medium = issues.filter(
-    (i) => i.severity === "Moyenne"
-  ).length;
-  const low = issues.filter(
-    (i) => i.severity === "Faible"
-  ).length;
-
-  const analyzedPages = totalPages;
-
-  const navy = [20, 31, 55];
-  const blue = [65, 91, 170];
-  const grey = [100, 110, 125];
-
-  doc.setProperties({
-    title: "Rapport d'accessibilité - A11y Scan",
-    subject: `Audit du site ${site}`,
-    author: "A11y Scan",
-    creator: "A11y Scan"
-  });
-
-  // Petite fonction pour afficher un titre
-  function sectionTitle(title, y) {
-    doc.setTextColor(...navy);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(17);
-    doc.text(title, 15, y);
-
-    doc.setDrawColor(...blue);
-    doc.setLineWidth(0.8);
-    doc.line(15, y + 4, 195, y + 4);
+  const navy = "#102941", teal = "#006c64", grey = "#465d71";
+  const date = new Date().toLocaleDateString("fr-FR");
+  const ordered = [...issues].sort((a,b)=> severityRank(a)-severityRank(b));
+  function severityRank(issue) {return ["Critique","Moyenne","Faible"].indexOf(issue.severity)}
+  function text(value,x,y,size,color=navy,bold=false) {
+    doc.setFont("helvetica",bold?"bold":"normal").setFontSize(size).setTextColor(color);
+    doc.text(String(value),x,y);
   }
-
-  // PAGE 1 : COUVERTURE
-  doc.setFillColor(...navy);
-  doc.rect(0, 0, 210, 297, "F");
-
-  doc.setFillColor(...blue);
-  doc.roundedRect(15, 25, 180, 90, 5, 5, "F");
-
-  doc.setTextColor(255, 255, 255);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(30);
-  doc.text("A11y Scan", 25, 52);
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(16);
-  doc.text("Rapport d'accessibilite web", 25, 68);
-
-  doc.setFontSize(11);
-  doc.text("Evaluation selon les criteres WCAG 2.2", 25, 82);
-
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(12);
-  doc.text("SITE ANALYSE", 20, 145);
-
-  doc.setFontSize(17);
-  const siteLines = doc.splitTextToSize(site, 170);
-  doc.text(siteLines, 20, 158);
-
-  doc.setFontSize(12);
-  doc.text(`Date de l'audit : ${today}`, 20, 190);
-  doc.text(`Score global : ${score}/100`, 20, 202);
-  doc.text(`Nombre de problemes : ${total}`, 20, 214);
-  doc.text(`Pages concernees : ${analyzedPages}`, 20, 226);
-
-  doc.setDrawColor(255, 255, 255);
-  doc.line(20, 255, 190, 255);
-
-  doc.setFontSize(10);
-  doc.text("A11y Scan - Analyse et amelioration de l'accessibilite", 20, 267);
-
-  // PAGE 2 : RESUME EXECUTIF
-  doc.addPage();
-
-  sectionTitle("1. Resume executif", 22);
-
-  doc.setTextColor(...grey);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  doc.text(`Site : ${site}`, 15, 38);
-  doc.text(`Date : ${today}`, 15, 45);
-
-  // Carte du score
-  doc.setFillColor(239, 243, 250);
-  doc.roundedRect(15, 58, 180, 37, 3, 3, "F");
-
-  doc.setTextColor(...navy);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
-  doc.text("Score global d'accessibilite", 23, 72);
-
-  doc.setFontSize(23);
-  doc.text(`${score}/100`, 23, 86);
-
-  // Barre de progression
-  doc.setFillColor(215, 220, 230);
-  doc.roundedRect(100, 76, 80, 6, 2, 2, "F");
-
-  doc.setFillColor(...blue);
-  doc.roundedRect(
-    100,
-    76,
-    80 * Math.max(0, Math.min(100, score)) / 100,
-    6,
-    2,
-    2,
-    "F"
-  );
-
-  // Statistiques
-  const cards = [
-    { label: "Total", value: total, color: [65, 91, 170] },
-    { label: "Critiques", value: critical, color: [190, 55, 55] },
-    { label: "Moyennes", value: medium, color: [220, 145, 35] },
-    { label: "Faibles", value: low, color: [45, 145, 100] }
-  ];
-
-  cards.forEach((card, index) => {
-    const x = 15 + index * 46;
-    doc.setFillColor(245, 246, 249);
-    doc.roundedRect(x, 108, 41, 30, 2, 2, "F");
-
-    doc.setTextColor(...card.color);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(17);
-    doc.text(String(card.value), x + 5, 121);
-
-    doc.setTextColor(...grey);
-    doc.setFontSize(8);
-    doc.text(card.label, x + 5, 131);
-  });
-
-  sectionTitle("2. Repartition des anomalies", 157);
-
-  const distribution = [
-    { label: "Critiques", value: critical, color: [190, 55, 55] },
-    { label: "Moyennes", value: medium, color: [220, 145, 35] },
-    { label: "Faibles", value: low, color: [45, 145, 100] }
-  ];
-
-  distribution.forEach((item, index) => {
-    const y = 175 + index * 19;
-
-    doc.setTextColor(...navy);
-    doc.setFontSize(10);
-    doc.text(item.label, 15, y);
-
-    doc.setFillColor(230, 233, 239);
-    doc.roundedRect(65, y - 5, 105, 5, 2, 2, "F");
-
-    if (total > 0) {
-      doc.setFillColor(...item.color);
-      doc.roundedRect(
-        65,
-        y - 5,
-        105 * item.value / total,
-        5,
-        2,
-        2,
-        "F"
-      );
-    }
-
-    doc.text(`${item.value}`, 178, y);
-  });
-
-  // PAGE 3 : TABLEAU DES ANOMALIES
-  doc.addPage();
-
-  sectionTitle("3. Tableau des anomalies", 22);
-
-  autoTable(doc, {
-    startY: 33,
-    head: [[
-      "Anomalie",
-      "Critere WCAG",
-      "Gravite",
-      "Page"
-    ]],
-    body: issues.map((issue) => [
-      issue.title,
-      `${issue.criterion} (${issue.level})`,
-      issue.severity,
-      issue.page
-    ]),
-    theme: "grid",
-    styles: {
-      font: "helvetica",
-      fontSize: 8,
-      cellPadding: 3,
-      overflow: "linebreak"
-    },
-    headStyles: {
-      fillColor: navy,
-      textColor: [255, 255, 255],
-      fontStyle: "bold"
-    },
-    alternateRowStyles: {
-      fillColor: [245, 247, 250]
-    },
-    columnStyles: {
-      0: { cellWidth: 65 },
-      1: { cellWidth: 38 },
-      2: { cellWidth: 30 },
-      3: { cellWidth: 45 }
-    },
-    didParseCell(data) {
-      if (data.section === "body" && data.column.index === 2) {
-        const severity = data.cell.raw;
-
-        if (severity === "Critique") {
-          data.cell.styles.textColor = [190, 55, 55];
-        } else if (severity === "Moyenne") {
-          data.cell.styles.textColor = [190, 120, 25];
-        } else {
-          data.cell.styles.textColor = [35, 130, 85];
-        }
-      }
-    },
-    margin: { left: 15, right: 15 }
-  });
-
-  // PAGES SUIVANTES : DETAIL DE CHAQUE ANOMALIE
-  doc.addPage();
-
-  sectionTitle("4. Analyse detaillee des anomalies", 22);
-
-  let y = 35;
-
-  issues.forEach((issue, index) => {
-    const details = [
-      ["Critere WCAG", `${issue.criterion} - Niveau ${issue.level}`],
-      ["Gravite", issue.severity],
-      ["Page concernee", issue.page],
-      ["Selecteur CSS", issue.selector],
-      ["Extrait HTML", issue.html],
-      ["Correction recommandee", issue.solution]
-    ];
-
-    const estimatedHeight = 65;
-
-    if (y + estimatedHeight > 275) {
-      doc.addPage();
-      y = 22;
-    }
-
-    doc.setFillColor(239, 243, 250);
-    doc.roundedRect(15, y, 180, 9, 2, 2, "F");
-
-    doc.setTextColor(...navy);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.text(
-      `Anomalie ${index + 1} : ${issue.title}`,
-      19,
-      y + 6
-    );
-
-    autoTable(doc, {
-      startY: y + 12,
-      head: [["Information", "Detail"]],
-      body: details,
-      theme: "grid",
-      styles: {
-        fontSize: 8,
-        cellPadding: 3,
-        overflow: "linebreak"
-      },
-      headStyles: {
-        fillColor: navy
-      },
-      columnStyles: {
-        0: { cellWidth: 48, fontStyle: "bold" },
-        1: { cellWidth: 122 }
-      },
-      margin: { left: 15, right: 15 }
-    });
-
-    y = doc.lastAutoTable.finalY + 12;
-    if (issue.image) {
-      if (y + 60 > 275) { doc.addPage(); y = 22; }
-      doc.addImage("data:image/jpeg;base64," + issue.image, "JPEG", 15, y, 100, 60);
-      y += 68;
-    }
-  });
-
-  // DERNIERE PAGE : PLAN D'ACTION
-  doc.addPage();
-
-  sectionTitle("5. Plan d'action recommande", 22);
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  doc.setTextColor(...navy);
-
-  const actionLines = [
-    `1. Corriger en priorite les ${critical} anomalie(s) critique(s).`,
-    `2. Traiter les ${medium} anomalie(s) de gravite moyenne.`,
-    `3. Ameliorer les ${low} anomalie(s) de faible gravite.`,
-    "4. Relancer un audit apres les corrections.",
-    "5. Comparer les nouveaux resultats avec cet audit."
-  ];
-
-  let actionY = 43;
-
-  actionLines.forEach((line) => {
-    const lines = doc.splitTextToSize(line, 175);
-    doc.text(lines, 18, actionY);
-    actionY += lines.length * 6 + 8;
-  });
-
-  doc.setFillColor(239, 243, 250);
-  doc.roundedRect(15, 105, 180, 38, 3, 3, "F");
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
-  doc.text("Conclusion", 22, 119);
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-
-  const conclusion = doc.splitTextToSize(
-    "Ce rapport presente les anomalies fournies par le moteur d'analyse A11y Scan. Les corrections recommandees doivent etre appliquees puis verifiees lors d'un nouvel audit.",
-    165
-  );
-
-  doc.text(conclusion, 22, 129);
-
-  // Pied de page et numerotation
-  const pageCount = doc.internal.getNumberOfPages();
-
-  for (let page = 2; page <= pageCount; page++) {
-    doc.setPage(page);
-
-    doc.setDrawColor(220, 225, 233);
-    doc.line(15, 284, 195, 284);
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(...grey);
-
-    doc.text("A11y Scan - Rapport d'accessibilite", 15, 290);
-    doc.text(
-      `Page ${page} / ${pageCount}`,
-      195,
-      290,
-      { align: "right" }
-    );
+  function block(value,y,size,maxLines,font="helvetica") {
+    doc.setFont(font,"normal").setFontSize(size).setTextColor(navy);
+    const lines=doc.splitTextToSize(String(value || "Non renseigné"),173);
+    if(lines.length>maxLines) lines[maxLines-1]=lines[maxLines-1].slice(0,-4)+"...";
+    doc.text(lines.slice(0,maxLines),18,y);
   }
-
-  doc.save("A11y-Scan-Rapport-Professionnel.pdf");
+  function table(head,body,y) {
+    autoTable(doc,{startY:y,margin:{left:18,right:18,top:25,bottom:23},head:[head],body,
+      styles:{fontSize:9,cellPadding:3.5,textColor:navy,overflow:"linebreak"},
+      headStyles:{fillColor:navy,textColor:"#ffffff"},alternateRowStyles:{fillColor:"#edf5f5"}});
+  }
+  text("Rapport d’accessibilité",18,37,24,navy,true);
+  block(auditData.site,48,10,3);
+  doc.setFillColor(navy).roundedRect(18,66,174,38,3,3,"F");
+  [[auditData.score+"/100","Score du site"],[pages.length,"Pages analysées"],[issues.length,"Anomalies"],[criticalCount,"Critiques"]].forEach(([value,label],i)=>{
+    text(value,24+i*43,84,17,"#ffffff",true);
+    text(label,24+i*43,95,9,"#a4ebe1");
+  });
+  text("Plan de correction",18,120,15,teal,true);
+  block(ordered.length ? "Commencez par les anomalies les plus graves. Les fiches suivantes indiquent où intervenir. Après correction, relancez un audit sur les mêmes pages." : "Aucune anomalie détectée par les contrôles exécutés. Vérifiez aussi la navigation au clavier et la pertinence des textes alternatifs.",130,11,4);
+  text("Comment lire le score",18,159,12,navy,true);
+  block("Chaque page part de 100 points. Une anomalie critique retire 10 points, une anomalie moyenne 5. Le score du site est la moyenne arrondie des pages analysées. Un contrôle automatique ne suffit pas à certifier la conformité WCAG.",168,10,5);
+  table(["Page analysée","Score","Anomalies"],pages.map(p=>[p.url,p.score+"/100",p.errors?.length??0]),196);
+  if(ordered.length) {
+    doc.addPage();
+    text("Corrections par priorité",18,36,19,navy,true);
+    table(["Fiche","Priorité","Critère","Action recommandée"],ordered.map((a,i)=>[i+1,a.severity,a.criterion,a.solution]),46);
+  }
+  ordered.forEach((a,i)=>{
+    doc.addPage();
+    text("Fiche "+(i+1)+"   /   "+a.criterion,18,34,17,navy,true);
+    text(a.severity,153,34,12,a.severity==="Critique"?"#a43828":teal,true);
+    block(a.page,44,9,3);
+    text("Correction recommandée",18,64,12,teal,true);
+    block(a.solution,73,11,4);
+    text("Élément concerné",18,97,11,navy,true);
+    block(a.selector,105,9,4,"courier");
+    block(a.html,125,9,4,"courier");
+    if(a.image){
+      text("Repère visuel",18,150,11,navy,true);
+      const data="data:image/jpeg;base64,"+a.image;
+      const info=doc.getImageProperties(data);
+      const scale=Math.min(174/info.width,110/info.height);
+      doc.addImage(data,"JPEG",18,155,info.width*scale,info.height*scale);
+    } else text("Capture indisponible pour cet élément.",18,155,10,grey);
+  });
+  const count=doc.getNumberOfPages();
+  for(let i=1;i<=count;i++){
+    doc.setPage(i);
+    text("A11Y SCAN     /     "+(simulation?"SIMULATION":"ACCESSIBILITÉ WEB"),18,15,10,teal,true);
+    text("Export du "+date,151,15,9,grey);
+    doc.setDrawColor("#c8d8dd").line(18,279,192,279);
+    text("A11y Scan    /    Rapport d’audit",18,287,9,grey);
+    text(i+" / "+count,166,287,9,grey);
+  }
+  doc.save("A11y-Scan-"+(record.auditId??"rapport")+".pdf");
 }
-
-
   return (
     <div className="app">
       <aside className="sidebar">
@@ -540,7 +259,7 @@ function exportPDF() {
           </div>
           <div>
             <h2>A11y Scan</h2>
-            <span>Web Accessibility</span>
+            <span>Accessibilité web</span>
           </div>
         </div>
 
@@ -594,31 +313,46 @@ function exportPDF() {
       </aside>
 
       <main className="main-content">
+        <nav className="account-links" aria-label="Compte">
+          <a href="/#account">Mon compte et abonnement</a>
+          {account ? <button onClick={async()=>{
+            try {
+              const response=await fetch("/api/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+              if(response.ok) window.location.assign("/");
+              else setMessage("Déconnexion impossible.");
+            } catch {setMessage("Connexion au serveur interrompue.")}
+          }}>Déconnexion</button> : <a href="/">Connexion</a>}
+        </nav>
         <header className="topbar">
           <div>
             <span className="breadcrumb">A11y Scan / Analyse</span>
-            <h1>Centre de résultats</h1>
+            <h1>Audit d’accessibilité</h1>
           </div>
 
           <div className="top-actions">
-            <span className="demo-label">{simulation ? "SIMULATION" : "AUDIT"}</span>
+            <span className="demo-label">{simulation ? "SIMULATION" : account ? account.used+" / "+account.limit+" audits" : "Visiteur"}</span>
 
             <div className="avatar">{account?.email?.[0]?.toUpperCase() || "?"}</div>
           </div>
         </header>
 
         <section className="panel page-section" aria-label="Lancer un audit">
-          <h2>Auditer un site</h2>
-          <p><a href="/">Espace compte · connexion, projets et abonnement</a></p>
+          <h2>Quelle page souhaitez-vous analyser ?</h2>
+          <p>{account?.projects?.length ? "Collez l’adresse finale d’une page publique ou du site de test." : <a href="/">Connexion et création de projet</a>}</p>
           {account?.projects?.length > 0 && (
             <form onSubmit={launch} className="audit-launch">
               <label>Projet <select name="project">{account.projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
-              <label>Adresse du site <input name="url" type="url" placeholder="https://example.org/" required /></label>
+              <label>Adresse du site <input name="url" type="url" placeholder="https://votre-site.fr/" required /></label>
               <button className="primary-button" disabled={busy}>Lancer l’audit</button>
             </form>
           )}
           {account && !account.projects.length && <p>Créez un projet depuis l’espace compte.</p>}
-          <p role="status">{record && [statusLabels[record.status] + " · " + record.progress + " %", record.error].filter(Boolean).join(" · ")} {message}</p>
+          {Object.entries(jobs).reverse().map(([id,j])=><div className="job-row" key={id}>
+            <span>#{id} · {j.url}</span>
+            <strong>{statusLabels[j.status]} ({j.progress} %)</strong>
+            {j.status==="completed" && <button type="button" disabled={busy} onClick={()=>reopen(id)}>Voir le rapport #{id}</button>}
+          </div>)}
+          {record && ["queued","running"].includes(record.status) && <progress aria-label="Progression" value={record?.progress || 0} max="100"/>}<p role="status">{record && [statusLabels[record.status] + " · " + record.progress + " %", record.error].filter(Boolean).join(" · ")} {message}</p>
         </section>
 
         <section className="welcome">

@@ -56,7 +56,7 @@ test('React ouvre une vraie capture HTML et exporte le PDF', {
   await page.waitForSelector('#projects option', { state: 'attached' })
   await page.click('#run')
   await page.waitForSelector('output:has-text("75/100")')
-  await page.getByText('Tableau de bord React').click()
+  await page.getByText('Tableau de bord', {exact:true}).click()
   await page.getByRole('button', { name: 'Historique' }).click()
   await page.getByText('Ouvrir le rapport').click()
   await page.getByText('75/100').first().waitFor()

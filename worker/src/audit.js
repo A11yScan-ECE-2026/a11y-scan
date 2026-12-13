@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { config } from './config.js';
 import { crawl } from './crawler.js';
+import { resolveTarget } from './network.js';
 import { installTargetRoutes } from './targets.js';
 
 const require = createRequire(import.meta.url);
@@ -13,6 +14,7 @@ export async function runAudit(job, browser) {
   if (!Number.isSafeInteger(maxPages) || maxPages < 1 || maxPages > 25) {
     throw new Error('Plafond de pages invalide.');
   }
+  const connection = await resolveTarget(origin);
   const context = await browser.newContext({
     userAgent: config.userAgent,
     serviceWorkers: 'block',
@@ -21,10 +23,10 @@ export async function runAudit(job, browser) {
   const pages = [];
   let capturesLeft = 24;
   try {
-    await installTargetRoutes(context, origin, config.userAgent);
+    await installTargetRoutes(context, origin, config.userAgent, connection);
     await job.updateProgress(1);
     const summary = await crawl({
-      context,
+      context, connection,
       startUrl: url,
       maxPages,
       maxDepth: Math.min(config.maxDepth, 5),
@@ -50,7 +52,7 @@ export async function runAudit(job, browser) {
         await job.updateProgress(Math.min(99, Math.round(pages.length / maxPages * 100)));
       },
     });
-    if (!pages.length) throw new Error('Aucune page HTML analysable.');
+    if (!pages.length) throw new Error('Accès refusé ou page indisponible. Vérifiez robots.txt et collez l’adresse finale après redirection.');
     return {
       score: Math.round(pages.reduce((sum, page) => sum + page.score, 0) / pages.length),
       errors: pages.flatMap(page => page.errors.map(({ image, ...issue }) => issue)),

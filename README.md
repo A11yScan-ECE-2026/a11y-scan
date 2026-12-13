@@ -1,3 +1,9 @@
+# A11y Scan • Édition locale pour Windows
+
+Ouvrir Docker Desktop puis double-cliquer sur Demarrer.cmd. Créer un compte et un projet sur http://localhost:18081, ouvrir le tableau de bord et coller une URL publique finale avec https:// ou http://. Utiliser uniquement des sites que vous pouvez auditer. Arreter.cmd conserve les volumes. Cette copie a ses propres comptes. Pour Stripe, configurer le port 18081 aussi dans le relais.
+
+Les domaines publics IPv4 sont activés par Compose. Les adresses privées, ports personnalisés, redirections et ressources tierces sont bloqués. Un site dépendant de ressources externes peut s’afficher partiellement. La page http://test-site/ reste disponible. L’offre gratuite autorise trois audits mensuels, une page par audit. Les indications de la version initiale ci-dessous utilisent le port par défaut pour un lancement manuel.
+
 # a11y-scan
 
 Projet du hackathon ECE réalisé par Amine Aboutite, Brahim Nait Mohand et Yassine Nasr.
@@ -36,7 +42,6 @@ docker compose up --build
 2. Ouvrez le [tableau de bord React](http://localhost:3000/dashboard/) et lancez l’audit de `http://test-site/`. Cette adresse est accessible par le worker sur le réseau Docker. En offre gratuite, le site de démonstration obtient **90/100** et affiche l’image sans alternative.
 3. Ouvrez l’anomalie et exportez le PDF. Auditez ensuite `http://test-site/fixed.html` pour voir le score de **100/100**. Pour une démonstration de correction en direct, ajoutez temporairement l’attribut alt dans `test-site/index.html`, relancez la même URL, puis restaurez la page de départ avant la prochaine répétition.
 4. Le parcours HTML de secours à l’accueil fonctionne localement et passe de **75 à 85** après correction. Utilisez un compte distinct si vous avez consommé les trois crédits mensuels du compte gratuit.
-5. Pour auditer un autre site en démo, ajoutez son origine exacte à `AUDIT_ALLOWED_ORIGINS` dans .env, après avoir vérifié que l’équipe peut auditer ce site public. Par exemple `http://test-site,https://exemple.org`. Relancez Compose et utilisez l’URL finale. Le worker limite ses requêtes GET à l’origine choisie et refuse les redirections, les WebSockets et les ressources tierces. Certaines pages avec CDN peuvent s’afficher partiellement.
 
 ## Architecture
 
