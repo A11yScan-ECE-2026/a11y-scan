@@ -42,6 +42,7 @@ async function request(path,data){
  const r=await fetch('/api/'+path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
  if(!r.ok){
   const details=r.headers.get('content-type')?.includes('application/json')?await r.json():null
+  if(r.status===429 && ['login','register'].includes(path))throw Error('Trop de tentatives. Réessayez dans une minute.')
   throw Error(details?.error||reason(r.status))
  }
  if(r.status!==204)return r.json()
@@ -49,6 +50,7 @@ async function request(path,data){
 async function refresh(){
  const m=await request('me')
  el('auth').hidden=true
+ el('dashboard').hidden=false
  document.querySelector('main').hidden=false
  el('account').textContent=m.email+' · '+(m.pro?'Pro':'Gratuit')+' · '+m.used+'/'+m.limit+' audits ce mois'
  el('billing').textContent=(m.stripe?'Abonnement Stripe en mode test':'Stripe test à configurer')+
@@ -63,9 +65,19 @@ async function refresh(){
  const list=el('projects'),old=list.value
  list.replaceChildren(...m.projects.map(p=>new Option(p.name,p.id)))
  if(old)list.value=old
+ el('url-audit').hidden=!m.projects.length
+ el('html').hidden=!m.projects.length
+ el('checkout').hidden=!!m.pro
+ el('checkout').disabled=!m.stripe
+ el('billing').textContent+=' · Pro offre 10 projets, 50 audits par mois et 25 pages par audit.'
+ if(location.hash==='#new')el('name').focus()
  el('history').replaceChildren(...m.history.map(h=>{
   const li=document.createElement('li')
   li.textContent=h.created+' UTC · '+h.name+' · '+h.score+'/100'+(h.mode==='simulation'?' (simulation)':'')
+  const link=document.createElement('a')
+  link.href='/dashboard/?audit='+h.auditId
+  link.textContent=' Ouvrir '+(h.url||'le rapport HTML')
+  li.append(link)
   return li
  }))
 }
@@ -84,6 +96,7 @@ handle('auth','onsubmit',async e=>{
 handle('new','onsubmit',async()=>{
  const p=await request('projects',{name:el('name').value})
  await refresh()
+ el('url').focus()
  el('projects').value=p.id
  el('name').value=''
  el('reset').click()
@@ -121,7 +134,7 @@ async function monitor(auditId,url,status,issues){
   if(audit.error)status.textContent+=' · '+audit.error
   if(audit.result){
    if(audit.score!==null)status.textContent+=' · '+audit.score+'/100'
-   renderIssues(audit.result.errors||[],issues)
+   renderIssues(audit.result.pages?.flatMap(page=>page.errors)||audit.result.errors||[],issues)
    const link=document.createElement("a");link.href="/dashboard/?audit="+auditId;link.textContent="Voir les captures et exporter le PDF →";status.append(document.createElement("br"),link)
   }
   await refresh()
